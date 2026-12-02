@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>管理画面 | ロマンスショコラティエ</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--brown:#3b2418;--brown-mid:#5a3a28;--gold:#b29a71;--gold-light:#cbb28a;--cream:#f3ebdf;--line:#e2d6c4}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;background:var(--cream);color:#222;font-size:14px;line-height:1.6}
+header{background:var(--brown);color:var(--gold-light);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:3px solid var(--gold)}
+header h1{font-size:16px;margin:0;letter-spacing:.06em;font-weight:normal}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--gold);color:#fff;border:none;padding:9px 16px;font-size:14px}
+.btn.ghost{background:#fff;color:var(--brown-mid);border:1px solid var(--gold)}
+.btn.danger{background:#b3261e;color:#fff;border:none}
+.btn.small{padding:5px 10px;font-size:12px}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);padding:16px;margin-bottom:16px}
+.card h3{margin:0 0 12px;color:var(--brown);font-size:16px;font-weight:normal;letter-spacing:.04em}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0}
+.tabs button{background:#fff;border:1px solid var(--gold);color:var(--brown-mid);padding:8px 12px}
+.tabs button.on{background:var(--gold);color:#fff}
+label{display:block;font-size:13px;color:var(--brown-mid);margin-bottom:10px}
+input,select,textarea{display:block;width:100%;padding:9px;font:inherit;font-size:15px;border:1px solid #bbb;background:#fff;margin-top:4px;border-radius:0}
+input[type=checkbox]{display:inline-block;width:auto;margin:0 6px 0 0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.list-item{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:10px 0;gap:8px}
+.muted{color:#888;font-size:12px}
+.msg{min-height:22px;color:#2e7d32;font-size:13px;margin:8px 0}
+.msg.err{color:#b3261e}
+.hidden{display:none!important}
+.login{max-width:360px;margin:60px auto}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+@media (max-width:600px){.row,.row3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>ロマンスショコラティエ 管理画面</h1>
+  <button class="btn ghost small hidden" id="logout">ログアウト</button>
+</header>
+
+<div class="wrap">
+  <!-- ログイン -->
+  <div id="login-view" class="login card hidden">
+    <h3>ログイン</h3>
+    <form id="login-form">
+      <label>メールアドレス<input type="email" id="login-email" required autocomplete="username"></label>
+      <label>パスワード<input type="password" id="login-pass" required autocomplete="current-password"></label>
+      <button class="btn" type="submit" style="width:100%">ログイン</button>
+    </form>
+    <div class="msg err" id="login-msg"></div>
+  </div>
+
+  <!-- 管理画面本体 -->
+  <div id="app" class="hidden">
+    <div class="msg" id="msg"></div>
+    <div class="tabs" id="tabs">
+      <button data-tab="casts" class="on">セラピスト</button>
+      <button data-tab="schedule">出勤</button>
+      <button data-tab="prices">料金</button>
+      <button data-tab="news">お知らせ</button>
+      <button data-tab="shop">店舗情報</button>
+    </div>
+    <div id="tab-view"></div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://vmyancqgaigmlcumtqle.supabase.co";
+const SUPABASE_KEY = "sb_publishable_sVlqadVm2lLP6x-skz3I_Q_I-dk3kfr";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const say = (t, err) => { const m = $("msg"); m.textContent = t; m.className = "msg" + (err ? " err" : ""); };
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const shortTime = t => (t || "").slice(0, 5);
+
+let S = { casts: [], schedule: [], prices: [], news: [], shop: {} };
+let tab = "casts";
+let editingCastId = null;   // null / "__new" / セラピストのid
+let editNewsId = null;
+let schedDay = todayKey();
+
+async function load() {
+  const [c, s, p, n, sh] = await Promise.all([
+    sb.from("rc_casts").select("*").order("sort_order"),
+    sb.from("rc_schedule").select("*").order("start_time"),
+    sb.from("rc_prices").select("*").order("sort_order"),
+    sb.from("rc_news").select("*").order("published_on", { ascending: false }),
+    sb.from("rc_shop").select("*").eq("id", 1).single()
+  ]);
+  const bad = [c, s, p, n, sh].find(r => r.error);
+  if (bad) throw bad.error;
+  S = { casts: c.data, schedule: s.data, prices: p.data, news: n.data, shop: sh.data || {} };
+}
+
+async function reload(text) {
+  try { await load(); render(); say(text); }
+  catch (e) { say("読み込みに失敗しました: " + e.message, true); }
+}
+
+// ===== ログイン =====
+async function showApp(session) {
+  if (!session) {
+    $("login-view").classList.remove("hidden");
+    $("app").classList.add("hidden");
+    $("logout").classList.add("hidden");
+    return;
+  }
+  $("login-view").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  $("logout").classList.remove("hidden");
+  await reload("読み込みました");
+}
+$("login-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("login-msg").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: $("login-email").value.trim(), password: $("login-pass").value });
+  if (error) $("login-msg").textContent = "ログインできませんでした。メールアドレスとパスワードを確認してください。";
+});
+$("logout").addEventListener("click", () => sb.auth.signOut());
+sb.auth.onAuthStateChange((_event, session) => showApp(session));
+
+// ===== タブ =====
+document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => { tab = b.dataset.tab; render(); }));
+
+function render() {
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  $("tab-view").innerHTML = ({ casts: castsView, schedule: scheduleView, prices: pricesView, news: newsView, shop: shopView })[tab]();
+  ({ casts: bindCasts, schedule: bindSchedule, prices: bindPrices, news: bindNews, shop: bindShop })[tab]();
+}
+
+// ===== セラピスト =====
+function castsView() {
+  const isNew = editingCastId === "__new";
+  const c = isNew ? {} : (S.casts.find(x => x.id === editingCastId) || null);
+  const list = S.casts.map(x => `
+    <div class="list-item">
+      <div><b>${esc(x.name)}</b> <span class="muted">${x.status === "hidden" ? "（非表示）" : ""}${x.is_new ? "（New Face）" : ""}</span></div>
+      <button class="btn ghost small" data-edit="${esc(x.id)}">編集</button>
+    </div>`).join("");
+  const form = c ? `
+    <form id="cast-form" class="card">
+      <h3>${isNew ? "新しいセラピスト" : esc(c.name)}</h3>
+      <label>名前<input name="name" required value="${esc(c.name)}"></label>
+      <div class="row">
+        <label>年齢<input name="age" value="${esc(c.age)}" placeholder="例：20代"></label>
+        <label>身長（cm）<input name="height" value="${esc(c.height)}" placeholder="例：170"></label>
+      </div>
+      <label>キャッチコピー<textarea name="catch_copy" rows="2">${esc(c.catch_copy)}</textarea></label>
+      <div class="row">
+        <label>誕生日<input name="birthday" value="${esc(c.birthday)}" placeholder="例：6/7"></label>
+        <label>チャームポイント<input name="charm" value="${esc(c.charm)}"></label>
+      </div>
+      <div class="row">
+        <label>特技<input name="skill" value="${esc(c.skill)}"></label>
+        <label>趣味<input name="hobby" value="${esc(c.hobby)}"></label>
+      </div>
+      <label>キャストからのご挨拶<textarea name="greeting" rows="4">${esc(c.greeting)}</textarea></label>
+      <label>写真のURL（任意）<input name="photo_url" value="${esc(c.photo_url)}"></label>
+      <div class="row">
+        <label>表示順（小さいほど前）<input type="number" name="sort_order" value="${esc(isNew ? S.casts.length + 1 : c.sort_order)}"></label>
+        <label>状態
+          <select name="status">
+            <option value="open" ${c.status !== "hidden" ? "selected" : ""}>表示する</option>
+            <option value="hidden" ${c.status === "hidden" ? "selected" : ""}>非表示</option>
+          </select>
+        </label>
+      </div>
+      <label><input type="checkbox" name="is_new" ${c.is_new ? "checked" : ""}>New Faceに表示する</label>
+      <div class="actions">
+        <button class="btn" type="submit">保存する</button>
+        <button class="btn ghost" type="button" id="cast-cancel">閉じる</button>
+        ${isNew ? "" : '<button class="btn danger" type="button" id="cast-del">削除</button>'}
+      </div>
+    </form>` : "";
+  return `
+    <div class="card"><button class="btn" data-edit="__new">＋ 新しいセラピストを追加</button></div>
+    ${form}
+    <div class="card">${list || '<p class="muted">まだ登録がありません</p>'}</div>`;
+}
+function bindCasts() {
+  document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => { editingCastId = b.dataset.edit; render(); });
+  const f = $("cast-form");
+  if (!f) return;
+  $("cast-cancel").onclick = () => { editingCastId = null; render(); };
+  const del = $("cast-del");
+  if (del) del.onclick = async () => {
+    if (!confirm("このセラピストを削除しますか？出勤情報も一緒に消えます。")) return;
+    const { error } = await sb.from("rc_casts").delete().eq("id", editingCastId);
+    if (error) return say("削除できませんでした: " + error.message, true);
+    editingCastId = null;
+    await reload("削除しました");
+  };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(f);
+    const row = {
+      name: fd.get("name").trim(), age: fd.get("age").trim(), height: fd.get("height").trim(),
+      catch_copy: fd.get("catch_copy").trim(), birthday: fd.get("birthday").trim(),
+      charm: fd.get("charm").trim(), skill: fd.get("skill").trim(), hobby: fd.get("hobby").trim(),
+      greeting: fd.get("greeting").trim(), photo_url: fd.get("photo_url").trim(),
+      is_new: fd.get("is_new") === "on", status: fd.get("status"),
+      sort_order: Number(fd.get("sort_order")) || 0, updated_at: new Date().toISOString()
+    };
+    let id = editingCastId, res;
+    if (id === "__new") {
+      id = "c" + Date.now().toString(36);
+      res = await sb.from("rc_casts").insert({ id, ...row });
+    } else {
+      res = await sb.from("rc_casts").update(row).eq("id", id);
+    }
+    if (res.error) return say("保存できませんでした: " + res.error.message, true);
+    editingCastId = id;
+    await reload("保存しました");
+  };
+}
+
+// ===== 出勤 =====
+function scheduleView() {
+  const castOpts = S.casts.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+  const items = S.schedule.filter(s => s.work_date === schedDay);
+  const list = items.map(s => {
+    const c = S.casts.find(x => x.id === s.cast_id);
+    return `<div class="list-item">
+      <div>${esc(c ? c.name : "（不明）")}　${shortTime(s.start_time)}〜${shortTime(s.end_time)}</div>
+      <button class="btn danger small" data-sdel="${esc(s.id)}">削除</button>
+    </div>`;
+  }).join("");
+  return `
+    <div class="card">
+      <h3>出勤を追加</h3>
+      <div class="row3">
+        <label>日付<input type="date" id="sch-day" value="${schedDay}"></label>
+        <label>セラピスト<select id="sch-cast">${castOpts}</select></label>
+        <label>開始<input type="time" id="sch-start"></label>
+      </div>
+      <div class="row3">
+        <label>終了<input type="time" id="sch-end"></label>
+        <div></div>
+        <div style="align-self:end"><button class="btn" id="sch-add" type="button">この日に追加</button></div>
+      </div>
+    </div>
+    <div class="card"><h3>${schedDay} の出勤</h3>${list || '<p class="muted">この日の出勤はまだありません</p>'}</div>`;
+}
+function bindSchedule() {
+  $("sch-day").onchange = e => { schedDay = e.target.value; render(); };
+  $("sch-add").onclick = async () => {
+    const cast_id = $("sch-cast").value, start = $("sch-start").value, end = $("sch-end").value;
+    if (!cast_id || !start || !end) return say("セラピスト・開始・終了を入力してください", true);
+    const { error } = await sb.from("rc_schedule").insert({ work_date: schedDay, cast_id, start_time: start, end_time: end });
+    if (error) return say("追加できませんでした: " + error.message, true);
+    await reload("出勤を追加しました");
+  };
+  document.querySelectorAll("[data-sdel]").forEach(b => b.onclick = async () => {
+    const { error } = await sb.from("rc_schedule").delete().eq("id", b.dataset.sdel);
+    if (error) return say("削除できませんでした: " + error.message, true);
+    await reload("削除しました");
+  });
+}
+
+// ===== 料金 =====
+function pricesView() {
+  const rows = S.prices.map((p, i) => `
+    <div class="row3" data-i="${i}" style="align-items:end;margin-bottom:8px">
+      <label>コース名<input data-k="name" value="${esc(p.name)}"></label>
+      <label>補足<input data-k="note" value="${esc(p.note)}"></label>
+      <label>料金<input data-k="price" value="${esc(p.price)}"></label>
+      <div style="grid-column:1/-1"><button class="btn danger small" data-pdel="${i}" type="button">この行を削除</button></div>
+    </div>`).join("");
+  return `
+    <div class="card">
+      <h3>料金</h3>
+      ${rows || '<p class="muted">料金がまだありません</p>'}
+      <div class="actions">
+        <button class="btn ghost" id="p-add" type="button">＋ 行を追加</button>
+        <button class="btn" id="p-save" type="button">料金を保存</button>
+      </div>
+    </div>`;
+}
+function collectPrices() {
+  document.querySelectorAll("[data-i]").forEach(r => {
+    const p = S.prices[+r.dataset.i];
+    if (p) r.querySelectorAll("input").forEach(inp => p[inp.dataset.k] = inp.value);
+  });
+}
+function bindPrices() {
+  $("p-add").onclick = () => { collectPrices(); S.prices.push({ name: "", note: "", price: "" }); render(); };
+  document.querySelectorAll("[data-pdel]").forEach(b => b.onclick = () => { collectPrices(); S.prices.splice(+b.dataset.pdel, 1); render(); });
+  $("p-save").onclick = async () => {
+    collectPrices();
+    const rows = S.prices.filter(p => p.name.trim() && p.price.trim())
+      .map((p, i) => ({ name: p.name.trim(), note: (p.note || "").trim(), price: p.price.trim(), sort_order: i + 1 }));
+    const del = await sb.from("rc_prices").delete().gte("sort_order", -100000);
+    if (del.error) return say("保存できませんでした: " + del.error.message, true);
+    if (rows.length) {
+      const ins = await sb.from("rc_prices").insert(rows);
+      if (ins.error) return say("保存できませんでした: " + ins.error.message, true);
+    }
+    await reload("料金を保存しました");
+  };
+}
+
+// ===== お知らせ =====
+function newsView() {
+  const list = S.news.map(n => `
+    <div class="list-item">
+      <div><span class="muted">${esc(n.published_on)}</span>　${esc(n.title)} ${n.is_public ? "" : '<span class="muted">（非公開）</span>'}</div>
+      <div style="display:flex;gap:6px">
+        <button class="btn ghost small" data-nedit="${esc(n.id)}" type="button">編集</button>
+        <button class="btn danger small" data-ndel="${esc(n.id)}" type="button">削除</button>
+      </div>
+    </div>`).join("");
+  return `
+    <div class="card">
+      <h3>${editNewsId ? "お知らせを編集" : "お知らせを追加"}</h3>
+      <div class="row">
+        <label>日付<input type="date" id="n-date" value="${todayKey()}"></label>
+        <label>公開
+          <select id="n-pub"><option value="true">公開する</option><option value="false">非公開</option></select>
+        </label>
+      </div>
+      <label>タイトル<input id="n-title"></label>
+      <div class="actions">
+        <button class="btn" id="n-save" type="button">${editNewsId ? "この内容で保存" : "追加する"}</button>
+        ${editNewsId ? '<button class="btn ghost" id="n-cancel" type="button">編集をやめる</button>' : ""}
+      </div>
+    </div>
+    <div class="card">${list || '<p class="muted">お知らせはまだありません</p>'}</div>`;
+}
+function bindNews() {
+  const n = editNewsId ? S.news.find(x => x.id === editNewsId) : null;
+  if (n) {
+    $("n-date").value = n.published_on;
+    $("n-title").value = n.title;
+    $("n-pub").value = String(n.is_public);
+  }
+  document.querySelectorAll("[data-nedit]").forEach(b => b.onclick = () => { editNewsId = b.dataset.nedit; render(); });
+  if ($("n-cancel")) $("n-cancel").onclick = () => { editNewsId = null; render(); };
+  document.querySelectorAll("[data-ndel]").forEach(b => b.onclick = async () => {
+    if (!confirm("このお知らせを削除しますか？")) return;
+    const { error } = await sb.from("rc_news").delete().eq("id", b.dataset.ndel);
+    if (error) return say("削除できませんでした: " + error.message, true);
+    editNewsId = null;
+    await reload("削除しました");
+  });
+  $("n-save").onclick = async () => {
+    const title = $("n-title").value.trim();
+    if (!title) return say("タイトルを入力してください", true);
+    const row = { published_on: $("n-date").value, title, is_public: $("n-pub").value === "true" };
+    const res = editNewsId
+      ? await sb.from("rc_news").update(row).eq("id", editNewsId)
+      : await sb.from("rc_news").insert(row);
+    if (res.error) return say("保存できませんでした: " + res.error.message, true);
+    editNewsId = null;
+    await reload("保存しました");
+  };
+}
+
+// ===== 店舗情報 =====
+function shopView() {
+  const s = S.shop || {};
+  return `
+    <div class="card">
+      <h3>店舗情報</h3>
+      <div class="row">
+        <label>住所<input id="s-address" value="${esc(s.address)}"></label>
+        <label>電話番号<input id="s-tel" value="${esc(s.tel)}"></label>
+      </div>
+      <div class="row">
+        <label>営業時間<input id="s-hours" value="${esc(s.hours)}" placeholder="例：12:00〜24:00"></label>
+        <label>定休日<input id="s-holiday" value="${esc(s.holiday)}"></label>
+      </div>
+      <label>LINEのURL<input id="s-line" value="${esc(s.line_url)}" placeholder="https://line.me/R/ti/p/..."></label>
+      <div class="actions"><button class="btn" id="s-save" type="button">店舗情報を保存</button></div>
+    </div>`;
+}
+function bindShop() {
+  $("s-save").onclick = async () => {
+    const row = {
+      address: $("s-address").value.trim(), tel: $("s-tel").value.trim(),
+      hours: $("s-hours").value.trim(), holiday: $("s-holiday").value.trim(),
+      line_url: $("s-line").value.trim()
+    };
+    const { error } = await sb.from("rc_shop").update(row).eq("id", 1);
+    if (error) return say("保存できませんでした: " + error.message, true);
+    await reload("店舗情報を保存しました");
+  };
+}
+
+sb.auth.getSession();
+</script>
+</body>
+</html>

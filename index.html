@@ -98,7 +98,7 @@ footer .age{color:#fff;margin-bottom:4px}
 <!-- 上部ヘッダー（細め） -->
 <header>
   <a class="logo" href="#home"><img src="img/logo.png" alt="ロマンスショコラティエ"></a>
-  <div class="hinfo"><div>TIME:営業時間 準備中</div><div>TEL:準備中</div></div>
+  <div class="hinfo" id="hinfo"><div>TIME:営業時間 準備中</div><div>TEL:準備中</div></div>
   <button class="menu-btn" id="menu-open" aria-label="メニュー"><span class="bars"></span><small>MENU</small></button>
 </header>
 
@@ -186,9 +186,9 @@ footer .age{color:#fff;margin-bottom:4px}
   <div class="section">
     <div class="band light">アクセス</div>
     <div class="map">地図は準備中です</div>
-    <div class="info-row"><b>住所</b><span>準備中</span></div>
-    <div class="info-row"><b>営業時間</b><span>準備中</span></div>
-    <div class="info-row"><b>定休日</b><span>準備中</span></div>
+    <div class="info-row"><b>住所</b><span id="acc-address">準備中</span></div>
+    <div class="info-row"><b>営業時間</b><span id="acc-hours">準備中</span></div>
+    <div class="info-row"><b>定休日</b><span id="acc-holiday">準備中</span></div>
   </div>
 </div>
 
@@ -208,70 +208,134 @@ footer .age{color:#fff;margin-bottom:4px}
 </div>
 
 <script>
-// ===== 店舗データ（後で管理画面・Supabaseに置き換える想定）=====
-const SHOP = { lineUrl: "https://line.me/R/", tel: "" };
-const PRICES = [
-  { name: "60分", note: "食事・デートのみ", price: "16,000円" },
-  { name: "90分", note: "", price: "20,000円" },
-  { name: "120分", note: "", price: "30,000円" },
-  { name: "150分", note: "", price: "33,000円" },
-  { name: "延長60分", note: "延長のみ（ロングコースなし）", price: "5,000円" },
-];
-const NEWS = [
-  { date: "2026.12.01", title: "12/1 GRAND OPEN いたしました" },
-];
-// 在籍キャスト（送っていただいた内容をそのまま入力）
-// photo は写真が揃うまで空欄（NOW PRINTING の仮表示）
-const CASTS = [
-  { id: "c1", name: "RUI（るい）", age: "30代", height: "180", catch: "安心の経験者セラピストでスタイル性格◎", birthday: "6/7", charm: "目元", skill: "走る", hobby: "Youtube鑑賞", greeting: "", isNew: false, status: "open" },
-  { id: "c2", name: "TAKU（たく）", age: "20代", height: "170", catch: "若くて元気　お話好き", birthday: "", charm: "", skill: "", hobby: "", greeting: "", isNew: true, status: "open" },
-  { id: "c3", name: "AME（あめ）", age: "20代", height: "176", catch: "美形 ういういしさ", birthday: "", charm: "", skill: "", hobby: "", greeting: "", isNew: true, status: "open" },
-];
-const SECRET_COUNT = 2;
-// 出勤情報（まだ未入力のため空。入力するとホーム・出勤情報に反映）
-const SCHEDULE = [];
-const TODAY = "2026-12-02";   // 試作では固定。本番では今日の日付を自動取得
+// ===== 設定（Supabase。公開キーはブラウザ用で、公開して問題ないもの）=====
+const SUPABASE_URL = "https://vmyancqgaigmlcumtqle.supabase.co";
+const SUPABASE_KEY = "sb_publishable_sVlqadVm2lLP6x-skz3I_Q_I-dk3kfr";
 const DAY_COUNT = 8;
 
-// ===== メニュー開閉 =====
-document.getElementById("menu-open").addEventListener("click", () => document.getElementById("overlay").classList.add("open"));
-document.getElementById("menu-close").addEventListener("click", () => document.getElementById("overlay").classList.remove("open"));
+// ===== 日付 =====
+const wd = ["日","月","火","水","木","金","土"];
+const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const TODAY = dateKey(new Date());
+const addDays = (k, n) => { const d = new Date(k + "T00:00:00"); d.setDate(d.getDate() + n); return dateKey(d); };
+const dateLabel = k => { const x = new Date(k + "T00:00:00"); return `${x.getMonth()+1}/${String(x.getDate()).padStart(2,"0")}(${wd[x.getDay()]})`; };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// ===== データ（起動時に管理画面のデータを読み込む）=====
+let CASTS = [], SCHEDULE = [], PRICES = [], NEWS = [], SHOP = {};
+
+async function sbGet(table, query) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${query}`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+  });
+  if (!r.ok) throw new Error(`${table} ${r.status}`);
+  return r.json();
+}
+async function loadData() {
+  const to = addDays(TODAY, DAY_COUNT - 1);
+  const [c, s, p, n, sh] = await Promise.all([
+    sbGet("rc_casts", "select=*&order=sort_order.asc"),
+    sbGet("rc_schedule", `select=*&work_date=gte.${TODAY}&work_date=lte.${to}&order=start_time.asc`),
+    sbGet("rc_prices", "select=*&order=sort_order.asc"),
+    sbGet("rc_news", "select=*&is_public=eq.true&order=published_on.desc"),
+    sbGet("rc_shop", "select=*&id=eq.1")
+  ]);
+  CASTS = c.filter(x => x.status !== "hidden").map(x => ({
+    id: x.id, name: x.name, age: x.age, height: x.height, catch: x.catch_copy,
+    birthday: x.birthday, charm: x.charm, skill: x.skill, hobby: x.hobby,
+    greeting: x.greeting, photo: x.photo_url, isNew: x.is_new, status: "open"
+  }));
+  SCHEDULE = s.map(x => ({ date: x.work_date, castId: x.cast_id, start: x.start_time.slice(0,5), end: x.end_time.slice(0,5) }));
+  PRICES = p.map(x => ({ name: x.name, note: x.note, price: x.price }));
+  NEWS = n.map(x => ({ date: x.published_on.replace(/-/g, "."), title: x.title }));
+  const s0 = sh[0] || {};
+  SHOP = { address: s0.address, tel: s0.tel, hours: s0.hours, holiday: s0.holiday, lineUrl: s0.line_url };
+}
 
 // ===== 共通 =====
 const castById = id => CASTS.find(c => c.id === id);
 const castLabel = c => c.name + (c.age ? `（${c.age}）` : "");
 const heightText = h => h ? `T${h}` : "";
-const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-const wd = ["日","月","火","水","木","金","土"];
-const dateLabel = k => { const x = new Date(k + "T00:00:00"); return `${x.getMonth()+1}/${String(x.getDate()).padStart(2,"0")}(${wd[x.getDay()]})`; };
 
 function castCard(c, timeText) {
-  const photo = c.photo ? `<img src="${c.photo}" alt="${c.name}">` : `NOW<br>PRINTING`;
-  return `<div class="t-card" onclick="location.hash='cast-${c.id}'">
+  const photo = c.photo ? `<img src="${esc(c.photo)}" alt="${esc(c.name)}">` : `NOW<br>PRINTING`;
+  return `<div class="t-card" onclick="location.hash='cast-${esc(c.id)}'">
     <div class="t-photo">${photo}</div>
-    <div class="t-name">${castLabel(c)}</div>
-    <div class="t-height">${heightText(c.height)}</div>
-    <span class="t-status">${timeText || "プロフィール"}</span>
+    <div class="t-name">${esc(castLabel(c))}</div>
+    <div class="t-height">${esc(heightText(c.height))}</div>
+    <span class="t-status">${esc(timeText || "プロフィール")}</span>
   </div>`;
 }
 function secretCard() {
   return `<div class="t-card"><div class="t-photo">SECRET</div><div class="t-name">プロフィール</div><div class="t-height">&nbsp;</div><span class="t-status off">順次公開予定</span></div>`;
 }
 
-// ===== ホーム：本日出勤 / New Face =====
-const todayGrid = document.getElementById("today-grid");
-const todays = SCHEDULE.filter(s => s.date === TODAY);
-if (!todays.length) todayGrid.innerHTML = `<div class="empty" style="grid-column:span 2">本日の出勤は準備中です</div>`;
-todays.forEach(s => { const c = castById(s.castId); if (c) todayGrid.insertAdjacentHTML("beforeend", castCard(c, `${s.start}〜${s.end}`)); });
-const homeNew = document.getElementById("home-new");
-CASTS.filter(c => c.isNew).forEach(c => homeNew.insertAdjacentHTML("beforeend", castCard(c)));
-if (!homeNew.children.length) homeNew.innerHTML = `<div class="empty" style="grid-column:span 2">準備中です</div>`;
+// ===== 表示（データ読み込み後に描画）=====
+let selectedDay = TODAY;
+const dayKeys = Array.from({ length: DAY_COUNT }, (_, i) => addDays(TODAY, i));
 
-// ===== セラピスト一覧 =====
-const castGrid = document.getElementById("cast-grid");
-CASTS.filter(c => c.status === "open").forEach(c => castGrid.insertAdjacentHTML("beforeend", castCard(c)));
-const secretGrid = document.getElementById("secret-grid");
-for (let i = 0; i < SECRET_COUNT; i++) secretGrid.insertAdjacentHTML("beforeend", secretCard());
+function renderPublic() {
+  // ヘッダーの営業時間・電話
+  document.getElementById("hinfo").innerHTML = `<div>TIME:${esc(SHOP.hours || "営業時間 準備中")}</div><div>TEL:${esc(SHOP.tel || "準備中")}</div>`;
+  // ホーム：本日出勤
+  const todayGrid = document.getElementById("today-grid");
+  todayGrid.innerHTML = "";
+  SCHEDULE.filter(s => s.date === TODAY).forEach(s => { const c = castById(s.castId); if (c) todayGrid.insertAdjacentHTML("beforeend", castCard(c, `${s.start}〜${s.end}`)); });
+  if (!todayGrid.children.length) todayGrid.innerHTML = `<div class="empty" style="grid-column:span 2">本日の出勤は準備中です</div>`;
+  // ホーム：New Face
+  const homeNew = document.getElementById("home-new");
+  homeNew.innerHTML = "";
+  CASTS.filter(c => c.isNew).forEach(c => homeNew.insertAdjacentHTML("beforeend", castCard(c)));
+  if (!homeNew.children.length) homeNew.innerHTML = `<div class="empty" style="grid-column:span 2">準備中です</div>`;
+  // セラピスト一覧
+  const castGrid = document.getElementById("cast-grid");
+  castGrid.innerHTML = "";
+  CASTS.forEach(c => castGrid.insertAdjacentHTML("beforeend", castCard(c)));
+  const secretGrid = document.getElementById("secret-grid");
+  secretGrid.innerHTML = "";
+  for (let i = 0; i < 2; i++) secretGrid.insertAdjacentHTML("beforeend", secretCard());
+  // 出勤情報
+  renderDates();
+  renderSchedule();
+  // お知らせ
+  const newsList = document.getElementById("news-list");
+  newsList.innerHTML = NEWS.length
+    ? NEWS.map(n => `<div class="news-item"><div class="date">${esc(n.date)}</div><div class="title">${esc(n.title)}</div></div>`).join("")
+    : `<div class="empty">お知らせはありません</div>`;
+  // 料金
+  const priceList = document.getElementById("price-list");
+  priceList.innerHTML = PRICES.map(p => `<div class="price-row"><div>${esc(p.name)}${p.note ? `<small>${esc(p.note)}</small>` : ""}</div><div class="amount">${esc(p.price)}</div></div>`).join("")
+    || `<div class="empty">料金は準備中です</div>`;
+  // アクセス・LINE
+  document.getElementById("acc-address").textContent = SHOP.address || "準備中";
+  document.getElementById("acc-hours").textContent = SHOP.hours || "準備中";
+  document.getElementById("acc-holiday").textContent = SHOP.holiday || "準備中";
+  document.querySelectorAll("[data-line]").forEach(a => a.href = SHOP.lineUrl || "#");
+}
+
+function castsFromSchedule(day) {
+  return SCHEDULE.filter(s => s.date === day);
+}
+function renderDates() {
+  const tabs = document.getElementById("date-tabs");
+  tabs.innerHTML = "";
+  dayKeys.forEach(k => {
+    const x = new Date(k + "T00:00:00");
+    const b = document.createElement("button");
+    b.className = [k === selectedDay ? "sel" : "", x.getDay() === 6 ? "sat" : "", x.getDay() === 0 ? "sun" : ""].join(" ").trim();
+    b.textContent = dateLabel(k);
+    b.onclick = () => { selectedDay = k; renderDates(); renderSchedule(); };
+    tabs.appendChild(b);
+  });
+}
+function renderSchedule() {
+  const grid = document.getElementById("sched-grid");
+  const empty = document.getElementById("sched-empty");
+  grid.innerHTML = "";
+  const items = castsFromSchedule(selectedDay);
+  empty.style.display = items.length ? "none" : "block";
+  items.forEach(s => { const c = castById(s.castId); if (c) grid.insertAdjacentHTML("beforeend", castCard(c, `${s.start}〜${s.end}`)); });
+}
 
 // ===== プロフィール =====
 function renderProfile(id) {
@@ -280,12 +344,12 @@ function renderProfile(id) {
   if (!c) { body.innerHTML = `<div class="empty">プロフィールが見つかりません</div>`; return; }
   const row = (label, value, unit) => {
     const v = value ? value + (unit || "") : "";
-    return `<div class="pf-row"><div class="pf-label">${label}</div><div class="pf-value ${v ? "" : "none"}">${v || "準備中"}</div></div>`;
+    return `<div class="pf-row"><div class="pf-label">${label}</div><div class="pf-value ${v ? "" : "none"}">${esc(v) || "準備中"}</div></div>`;
   };
   body.innerHTML = `
-    <div class="profile-photo">${c.photo ? `<img src="${c.photo}" alt="${c.name}">` : "NOW PRINTING"}</div>
-    <div style="text-align:center;margin:16px 0 4px;font-size:18px">${c.name}</div>
-    <div style="text-align:center;font-size:13px;color:var(--brown-mid);margin-bottom:18px">${c.age || ""}</div>
+    <div class="profile-photo">${c.photo ? `<img src="${esc(c.photo)}" alt="${esc(c.name)}">` : "NOW PRINTING"}</div>
+    <div style="text-align:center;margin:16px 0 4px;font-size:18px">${esc(c.name)}</div>
+    <div style="text-align:center;font-size:13px;color:var(--brown-mid);margin-bottom:18px">${esc(c.age)}</div>
     ${row("名前", c.name)}
     ${row("年齢", c.age)}
     ${row("身長", c.height, "cm")}
@@ -299,45 +363,9 @@ function renderProfile(id) {
   window.scrollTo(0, 0);
 }
 
-// ===== 出勤情報：日付タブ（今日から8日分）=====
-const dateTabs = document.getElementById("date-tabs");
-const base = new Date(TODAY + "T00:00:00");
-const dayKeys = [];
-for (let i = 0; i < DAY_COUNT; i++) { const d = new Date(base); d.setDate(base.getDate() + i); dayKeys.push(dateKey(d)); }
-let selectedDay = TODAY;
-function renderDates() {
-  dateTabs.innerHTML = "";
-  dayKeys.forEach(k => {
-    const x = new Date(k + "T00:00:00");
-    const b = document.createElement("button");
-    b.className = [k === selectedDay ? "sel" : "", x.getDay() === 6 ? "sat" : "", x.getDay() === 0 ? "sun" : ""].join(" ").trim();
-    b.textContent = dateLabel(k);
-    b.onclick = () => { selectedDay = k; renderDates(); renderSchedule(); };
-    dateTabs.appendChild(b);
-  });
-}
-function renderSchedule() {
-  const grid = document.getElementById("sched-grid");
-  const empty = document.getElementById("sched-empty");
-  grid.innerHTML = "";
-  const items = SCHEDULE.filter(s => s.date === selectedDay);
-  empty.style.display = items.length ? "none" : "block";
-  items.forEach(s => { const c = castById(s.castId); if (c) grid.insertAdjacentHTML("beforeend", castCard(c, `${s.start}〜${s.end}`)); });
-}
-renderDates();
-renderSchedule();
-
-// ===== お知らせ =====
-const newsList = document.getElementById("news-list");
-NEWS.forEach(n => newsList.insertAdjacentHTML("beforeend", `<div class="news-item"><div class="date">${n.date}</div><div class="title">${n.title}</div></div>`));
-if (!NEWS.length) newsList.innerHTML = `<div class="empty">お知らせはありません</div>`;
-
-// ===== 料金 =====
-const priceList = document.getElementById("price-list");
-PRICES.forEach(p => priceList.insertAdjacentHTML("beforeend", `<div class="price-row"><div>${p.name}${p.note ? `<small>${p.note}</small>` : ""}</div><div class="amount">${p.price}</div></div>`));
-
-// ===== リンク類 =====
-document.querySelectorAll("[data-line]").forEach(a => a.href = SHOP.lineUrl);
+// ===== メニュー開閉 =====
+document.getElementById("menu-open").addEventListener("click", () => document.getElementById("overlay").classList.add("open"));
+document.getElementById("menu-close").addEventListener("click", () => document.getElementById("overlay").classList.remove("open"));
 
 // ===== ページ切り替え =====
 const PAGES = ["home", "cast", "schedule", "news", "system", "access"];
@@ -349,8 +377,15 @@ function show() {
   document.querySelectorAll(".page").forEach(p => p.style.display = (p.id === target ? "block" : "none"));
   window.scrollTo(0, 0);
 }
-window.addEventListener("hashchange", show);
-show();
+
+// ===== 起動 =====
+(async () => {
+  try { await loadData(); }
+  catch (e) { console.warn("データを読み込めませんでした", e); }
+  renderPublic();
+  window.addEventListener("hashchange", show);
+  show();
+})();
 </script>
 </body>
 </html>
