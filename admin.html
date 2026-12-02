@@ -187,6 +187,18 @@ main{padding:22px 24px 60px;min-width:0}
   </form>
 </div>
 
+<!-- 初回パスワード設定（招待メールから来た人だけに表示） -->
+<div id="setup" class="login-wrap hidden">
+  <form id="setup-form" class="login-card">
+    <h1>ロマンスショコラティエ</h1>
+    <p class="muted">はじめにパスワードを設定してください</p>
+    <label>新しいパスワード（8文字以上）<input type="password" id="setup-pass1" minlength="8" required autocomplete="new-password"></label>
+    <label>新しいパスワード（確認のためもう一度）<input type="password" id="setup-pass2" minlength="8" required autocomplete="new-password"></label>
+    <button class="btn block dark" type="submit" id="setup-btn">パスワードを設定する</button>
+    <div class="err" id="setup-err"></div>
+  </form>
+</div>
+
 <!-- 管理画面 -->
 <div id="app" class="app hidden">
   <aside class="side">
@@ -211,6 +223,8 @@ main{padding:22px 24px 60px;min-width:0}
 <script>
 const SUPABASE_URL = "https://vmyancqgaigmlcumtqle.supabase.co";
 const SUPABASE_KEY = "sb_publishable_sVlqadVm2lLP6x-skz3I_Q_I-dk3kfr";
+// 招待メール・パスワード再設定のリンクから来たかどうか（createClientより前に判定する）
+const SETUP_FLOW = /type=(invite|recovery)/.test(location.hash);
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const PHOTO_BUCKET = "rc-photos";
 
@@ -834,10 +848,37 @@ $("login-form").addEventListener("submit", async e => {
   });
 });
 
+let setupPending = SETUP_FLOW;
+
+$("setup-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const p1 = $("setup-pass1").value, p2 = $("setup-pass2").value;
+  $("setup-err").textContent = "";
+  if (p1.length < 8) return ($("setup-err").textContent = "パスワードは8文字以上にしてください。");
+  if (p1 !== p2) return ($("setup-err").textContent = "確認用のパスワードが一致しません。");
+  const btn = $("setup-btn");
+  await busy(btn, async () => {
+    const { error } = await sb.auth.updateUser({ password: p1 });
+    if (error) return ($("setup-err").textContent = "設定できませんでした: " + error.message);
+    setupPending = false;
+    history.replaceState(null, "", location.pathname);
+    $("setup").classList.add("hidden");
+    const { data } = await sb.auth.getSession();
+    showApp(data.session);
+  });
+});
+
 async function showApp(session) {
   if (!session) {
     $("app").classList.add("hidden");
+    $("setup").classList.add("hidden");
     $("login").classList.remove("hidden");
+    return;
+  }
+  if (setupPending) {
+    $("login").classList.add("hidden");
+    $("app").classList.add("hidden");
+    $("setup").classList.remove("hidden");
     return;
   }
   $("login").classList.add("hidden");
