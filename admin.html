@@ -181,6 +181,52 @@ main{padding:22px 24px 60px;min-width:0}
   .daystrip{grid-template-columns:repeat(4,1fr)}
   .cast-grid{grid-template-columns:repeat(2,1fr);gap:10px}
   .sheet{max-height:94vh}
+
+  /* 携帯の見やすさ・触りやすさ */
+  html,body{overflow-x:hidden;max-width:100%}
+  img,video,canvas{max-width:100%}
+  main{padding:14px 12px 120px;max-width:100vw;overflow-x:hidden}
+  .page-title{font-size:20px;margin-bottom:12px}
+  .sub{font-size:13px}
+  input,select,textarea{font-size:16px;min-height:46px;padding:11px 12px}
+  label{font-size:13px;margin-bottom:14px}
+  .btn{min-height:46px;padding:12px 16px;font-size:15px}
+  .btn.sm{min-height:38px;padding:8px 12px;font-size:13px}
+  .presets button{min-height:38px;padding:8px 14px;font-size:13px}
+  .card{padding:14px;border-radius:16px}
+  .stats{gap:10px}
+  .stat{padding:12px}
+  .stat b{font-size:22px}
+  .section-h{font-size:15px;flex-wrap:wrap;margin:18px 0 10px}
+  .li{flex-wrap:wrap;gap:8px;padding:12px 0}
+  .li > div:first-child{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+  .li .btn{flex:0 0 auto}
+  .toolbar{gap:8px;margin-bottom:12px}
+  .toolbar input,.toolbar select{flex:1 1 100%;max-width:none;min-width:0;width:100%}
+  .daystrip{gap:5px;margin-bottom:14px}
+  .day{padding:8px 0;min-width:0;border-radius:10px}
+  .day .d{font-size:15px}
+  .day .c{font-size:10px}
+  .chk-row{gap:8px 12px}
+  .chk-row label{font-size:14px;min-height:36px}
+  .pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cast-card .nm{font-size:15px}
+  .cast-card .bd{padding:10px}
+  .savebar{left:10px;right:10px;bottom:84px;padding:8px 8px 8px 16px;width:auto;max-width:calc(100vw - 20px)}
+  .savebar .btn{min-height:40px}
+  .mhead h3{font-size:17px}
+  .mfoot{flex-direction:column-reverse;align-items:stretch}
+  .mfoot .r{justify-content:stretch}
+  .mfoot .r .btn,.mfoot > .btn{flex:1 1 auto}
+  .photo-edit .ph{width:96px}
+  .toast{max-width:90vw;white-space:normal;text-align:center;font-size:14px}
+  .toasts{top:10px}
+  .bnav{height:72px;grid-template-columns:repeat(7,minmax(0,1fr));box-shadow:0 -6px 18px rgba(36,20,16,.25)}
+  .bnav button{min-height:60px;min-width:0;padding:6px 0 8px;gap:4px;font-size:10px;letter-spacing:0;border-radius:0;position:relative;overflow:hidden}
+  .bnav button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .bnav svg{width:22px;height:22px}
+  .bnav button.on{color:#fff;background:linear-gradient(180deg,rgba(203,178,138,.28),rgba(203,178,138,0))}
+  .bnav button.on::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--gold3)}
 }
 </style>
 </head>
