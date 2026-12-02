@@ -234,6 +234,8 @@ async function sbGet(table, query) {
   if (!r.ok) throw new Error(`${table} ${r.status}`);
   return r.json();
 }
+// 表示用：29:00 → 5:00（24時を超える時刻は翌日の時刻として表示）
+const fmtT = t => { const [h, m] = t.split(":"); const hh = Number(h) >= 24 ? Number(h) - 24 : Number(h); return `${hh}:${m}`; };
 async function loadData() {
   const to = addDays(TODAY, DAY_COUNT - 1);
   const [c, s, p, n, sh] = await Promise.all([
@@ -250,7 +252,7 @@ async function loadData() {
     photos: (x.photos && x.photos.length) ? x.photos : (x.photo_url ? [x.photo_url] : []),
     photo: (x.photos && x.photos[0]) || x.photo_url || ""
   }));
-  SCHEDULE = s.map(x => ({ date: x.work_date, castId: x.cast_id, start: x.start_time.slice(0,5), end: x.end_time.slice(0,5) }));
+  SCHEDULE = s.map(x => ({ date: x.work_date, castId: x.cast_id, start: fmtT(x.start_time.slice(0,5)), end: fmtT(x.end_time.slice(0,5)) }));
   PRICES = p.map(x => ({ name: x.name, note: x.note, price: x.price }));
   NEWS = n.map(x => ({ date: x.published_on.replace(/-/g, "."), title: x.title }));
   const s0 = sh[0] || {};
