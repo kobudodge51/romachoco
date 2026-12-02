@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ロマンスショコラティエ</title>
+<style>
+:root{--brown:#3b2418;--brown-deep:#241410;--brown-mid:#5a3a28;--gold:#b8925a;--gold-band:#b29a71;--gold-light:#cbb28a;--beige:#e6d6c0;--cream:#efe6d8;--muted:#8a7566}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;color:#222;background:#f3ebdf;line-height:1.7;font-size:14px;padding-top:62px;padding-bottom:64px}
+a{color:inherit;text-decoration:none}
+
+/* ヘッダー（細め・固定） */
+header{position:fixed;top:0;left:0;right:0;z-index:20;background:#f3ebdf;border-top:4px solid var(--gold);box-shadow:0 1px 4px rgba(0,0,0,.08);height:58px;display:flex;align-items:center}
+.logo{flex:0 0 auto;padding:0 10px 0 12px;display:block}
+.logo img{height:34px;width:auto;display:block}
+.hinfo{flex:1;text-align:right;padding-right:10px;font-size:10px;line-height:1.5;color:var(--brown)}
+.menu-btn{width:66px;height:58px;background:var(--gold);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;border:none;font-family:inherit;flex:0 0 auto}
+.menu-btn .bars{width:22px;height:9px;border-top:2px solid #fff;border-bottom:2px solid #fff;position:relative;margin-bottom:4px}
+.menu-btn .bars::after{content:"";position:absolute;left:0;right:0;top:2px;border-top:2px solid #fff}
+.menu-btn small{font-size:9px;letter-spacing:.08em}
+
+/* 全画面メニュー */
+.overlay{position:fixed;inset:0;background:#fff;z-index:50;display:none;overflow:auto;padding:24px 20px}
+.overlay.open{display:block}
+.overlay .close{position:absolute;right:20px;top:20px;font-size:30px;background:none;border:none;color:var(--gold);cursor:pointer}
+.overlay .ov-logo{display:block;margin:40px auto 28px;width:240px}
+.overlay .item{display:block;text-align:center;padding:14px 0;font-size:17px;color:var(--brown-mid)}
+.overlay .item small{font-size:13px;color:var(--gold);margin-left:6px}
+
+/* 見出し帯 */
+.band{background:var(--gold-band);color:#fff;text-align:center;padding:14px 10px;font-size:18px;letter-spacing:.12em;margin:0 0 18px}
+.band.light{background:var(--gold-light);color:var(--brown)}
+.section{padding:22px 14px;max-width:720px;margin:0 auto}
+
+/* ホームのバナー */
+.banner{display:block;width:100%;height:auto}
+
+/* 2列カード（セラピスト・出勤） */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px 12px}
+.t-card{text-align:center;cursor:pointer}
+.t-photo{aspect-ratio:3/4;background:var(--brown);color:var(--gold-light);display:flex;align-items:center;justify-content:center;font-size:12px;letter-spacing:.08em;overflow:hidden}
+.t-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.t-name{font-size:14px;margin-top:10px}
+.t-height{font-size:13px;margin-top:2px;color:#333}
+.t-status{display:block;margin-top:6px;background:var(--gold-band);color:#fff;padding:6px 0;font-size:13px}
+.t-status.off{background:#ddd;color:#555}
+
+/* 日付タブ（小さめ） */
+.dates{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:18px}
+.dates button{background:#eee;color:#444;border:none;padding:6px 0;font-size:11px;font-family:inherit;cursor:pointer}
+.dates button.sel{background:var(--gold-band);color:#fff}
+.dates button.sat{color:#2d5bd8}
+.dates button.sun{color:#d32f2f}
+.dates button.sel.sat,.dates button.sel.sun{color:#fff}
+
+.empty{text-align:center;color:#666;padding:26px 0;font-size:13px}
+.link-band{display:block;background:var(--gold-band);color:#fff;text-align:center;padding:13px 0;margin:18px 0;font-size:15px;letter-spacing:.08em}
+
+/* プロフィール */
+.profile-photo{aspect-ratio:3/4;max-width:340px;margin:0 auto;background:var(--brown);color:var(--gold-light);display:flex;align-items:center;justify-content:center;font-size:13px;letter-spacing:.08em;overflow:hidden}
+.profile-photo img{width:100%;height:100%;object-fit:cover}
+.pf-row{margin-bottom:14px}
+.pf-label{background:var(--gold-band);color:#fff;text-align:center;padding:7px 0;font-size:14px;letter-spacing:.1em}
+.pf-value{padding:10px 6px;white-space:pre-wrap;line-height:1.9;font-size:14px}
+.pf-value.none{color:#999}
+.back{display:block;text-align:center;margin:24px 0 8px;color:var(--gold);font-size:14px}
+
+/* 料金 */
+.price-row{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee;padding:12px 4px;font-size:15px}
+.price-row small{display:block;font-size:12px;color:var(--muted)}
+.price-row .amount{color:var(--brown-mid);white-space:nowrap}
+.note{font-size:12px;color:#666;text-align:center;margin-top:10px}
+
+/* お知らせ */
+.news-item{border-bottom:1px solid #eee;padding:12px 4px}
+.news-item .date{font-size:12px;color:var(--muted)}
+.news-item .title{font-size:14px}
+
+/* アクセス */
+.map{height:180px;background:#eee;color:#888;display:flex;align-items:center;justify-content:center;font-size:12px}
+.info-row{display:flex;border-bottom:1px solid #eee;padding:10px 4px;font-size:14px}
+.info-row b{width:30%;color:var(--brown-mid);font-weight:normal}
+
+/* 下部の固定バー */
+.bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(6,1fr);background:#2a1a12;border-top:2px solid var(--gold);height:64px}
+.bottom-bar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--gold-light);font-size:10px;letter-spacing:.02em;white-space:nowrap;min-width:0}
+.bottom-bar a + a{border-left:1px solid rgba(203,178,138,.18)}
+.bottom-bar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+footer{background:var(--brown-deep);color:var(--gold-light);text-align:center;padding:22px 14px;font-size:12px}
+footer .age{color:#fff;margin-bottom:4px}
+</style>
+</head>
+<body>
+
+<!-- 上部ヘッダー（細め） -->
+<header>
+  <a class="logo" href="#home"><img src="img/logo.png" alt="ロマンスショコラティエ"></a>
+  <div class="hinfo"><div>TIME:営業時間 準備中</div><div>TEL:準備中</div></div>
+  <button class="menu-btn" id="menu-open" aria-label="メニュー"><span class="bars"></span><small>MENU</small></button>
+</header>
+
+<!-- 全画面メニュー -->
+<div class="overlay" id="overlay">
+  <button class="close" id="menu-close" aria-label="閉じる">×</button>
+  <a href="#home" class="ov-logo"><img src="img/logo.png" alt="ロマンスショコラティエ" style="width:240px;height:auto;display:block;margin:0 auto"></a>
+  <a class="item" href="#home">ホーム<small>-Home-</small></a>
+  <a class="item" href="#cast">セラピスト<small>-Therapist-</small></a>
+  <a class="item" href="#schedule">出勤情報<small>-Schedule-</small></a>
+  <a class="item" href="#news">お知らせ<small>-News-</small></a>
+  <a class="item" href="#system">料金システム<small>-System-</small></a>
+  <a class="item" href="#access">アクセス<small>-Access-</small></a>
+</div>
+
+<!-- ============ ホーム ============ -->
+<div class="page" id="page-home">
+  <img class="banner" src="img/top.jpg" alt="12/1 GRAND OPEN 完全女性オーナーがプロデュースする極上体験を">
+  <img class="banner" src="img/banner.jpg" alt="ロマンスショコラティエ">
+
+  <div class="section">
+    <div class="band">本日出勤セラピスト</div>
+    <div class="grid2" id="today-grid"></div>
+    <a class="link-band" href="#schedule">週間出勤情報へ</a>
+  </div>
+
+  <div class="section">
+    <div class="band">New Face</div>
+    <div class="grid2" id="home-new"></div>
+    <a class="link-band" href="#cast">セラピスト一覧へ</a>
+  </div>
+
+  <div class="section">
+    <div class="band light">アクセス</div>
+    <div class="map">地図は準備中です</div>
+    <a class="link-band" href="#access">アクセス詳細へ</a>
+  </div>
+</div>
+
+<!-- ============ セラピスト一覧 ============ -->
+<div class="page" id="page-cast">
+  <div class="section">
+    <div class="band light">セラピスト一覧</div>
+    <div class="grid2" id="cast-grid"></div>
+    <div class="grid2" style="margin-top:18px" id="secret-grid"></div>
+    <p class="note">プロフィールは順次公開予定です</p>
+  </div>
+</div>
+
+<!-- ============ プロフィール ============ -->
+<div class="page" id="page-profile">
+  <div class="section" id="profile-body"></div>
+</div>
+
+<!-- ============ 出勤情報 ============ -->
+<div class="page" id="page-schedule">
+  <div class="section">
+    <div class="band light">出勤情報</div>
+    <div class="dates" id="date-tabs"></div>
+    <div class="grid2" id="sched-grid"></div>
+    <div class="empty" id="sched-empty">この日の出勤は準備中です</div>
+  </div>
+</div>
+
+<!-- ============ お知らせ ============ -->
+<div class="page" id="page-news">
+  <div class="section">
+    <div class="band light">お知らせ</div>
+    <div id="news-list"></div>
+  </div>
+</div>
+
+<!-- ============ 料金システム ============ -->
+<div class="page" id="page-system">
+  <div class="section">
+    <div class="band light">料金システム</div>
+    <div id="price-list"></div>
+    <p class="note">※60分コースは食事・デートのみ。<br>延長は延長60分のみ承ります。</p>
+    <a class="link-band" href="#" data-line>公式LINEで予約する</a>
+  </div>
+</div>
+
+<!-- ============ アクセス ============ -->
+<div class="page" id="page-access">
+  <div class="section">
+    <div class="band light">アクセス</div>
+    <div class="map">地図は準備中です</div>
+    <div class="info-row"><b>住所</b><span>準備中</span></div>
+    <div class="info-row"><b>営業時間</b><span>準備中</span></div>
+    <div class="info-row"><b>定休日</b><span>準備中</span></div>
+  </div>
+</div>
+
+<footer>
+  <div class="age">※未成年の方のご利用はできません</div>
+  <div>© 2026 Romance Chocolatier / ロマンスショコラティエ</div>
+</footer>
+
+<!-- 下部の固定バー -->
+<div class="bottom-bar">
+  <a href="#home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>ホーム</a>
+  <a href="#cast"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>セラピスト</a>
+  <a href="#schedule"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>出勤情報</a>
+  <a href="#news"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg>お知らせ</a>
+  <a href="#system"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>料金システム</a>
+  <a href="#access"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>アクセス</a>
+</div>
+
+<script>
+// ===== 店舗データ（後で管理画面・Supabaseに置き換える想定）=====
+const SHOP = { lineUrl: "https://line.me/R/", tel: "" };
+const PRICES = [
+  { name: "60分", note: "食事・デートのみ", price: "16,000円" },
+  { name: "90分", note: "", price: "20,000円" },
+  { name: "120分", note: "", price: "30,000円" },
+  { name: "150分", note: "", price: "33,000円" },
+  { name: "延長60分", note: "延長のみ（ロングコースなし）", price: "5,000円" },
+];
+const NEWS = [
+  { date: "2026.12.01", title: "12/1 GRAND OPEN いたしました" },
+];
+// 在籍キャスト（送っていただいた内容をそのまま入力）
+// photo は写真が揃うまで空欄（NOW PRINTING の仮表示）
+const CASTS = [
+  { id: "c1", name: "RUI（るい）", age: "30代", height: "180", catch: "安心の経験者セラピストでスタイル性格◎", birthday: "6/7", charm: "目元", skill: "走る", hobby: "Youtube鑑賞", greeting: "", isNew: false, status: "open" },
+  { id: "c2", name: "TAKU（たく）", age: "20代", height: "170", catch: "若くて元気　お話好き", birthday: "", charm: "", skill: "", hobby: "", greeting: "", isNew: true, status: "open" },
+  { id: "c3", name: "AME（あめ）", age: "20代", height: "176", catch: "美形 ういういしさ", birthday: "", charm: "", skill: "", hobby: "", greeting: "", isNew: true, status: "open" },
+];
+const SECRET_COUNT = 2;
+// 出勤情報（まだ未入力のため空。入力するとホーム・出勤情報に反映）
+const SCHEDULE = [];
+const TODAY = "2026-12-02";   // 試作では固定。本番では今日の日付を自動取得
+const DAY_COUNT = 8;
+
+// ===== メニュー開閉 =====
+document.getElementById("menu-open").addEventListener("click", () => document.getElementById("overlay").classList.add("open"));
+document.getElementById("menu-close").addEventListener("click", () => document.getElementById("overlay").classList.remove("open"));
+
+// ===== 共通 =====
+const castById = id => CASTS.find(c => c.id === id);
+const castLabel = c => c.name + (c.age ? `（${c.age}）` : "");
+const heightText = h => h ? `T${h}` : "";
+const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const wd = ["日","月","火","水","木","金","土"];
+const dateLabel = k => { const x = new Date(k + "T00:00:00"); return `${x.getMonth()+1}/${String(x.getDate()).padStart(2,"0")}(${wd[x.getDay()]})`; };
+
+function castCard(c, timeText) {
+  const photo = c.photo ? `<img src="${c.photo}" alt="${c.name}">` : `NOW<br>PRINTING`;
+  return `<div class="t-card" onclick="location.hash='cast-${c.id}'">
+    <div class="t-photo">${photo}</div>
+    <div class="t-name">${castLabel(c)}</div>
+    <div class="t-height">${heightText(c.height)}</div>
+    <span class="t-status">${timeText || "プロフィール"}</span>
+  </div>`;
+}
+function secretCard() {
+  return `<div class="t-card"><div class="t-photo">SECRET</div><div class="t-name">プロフィール</div><div class="t-height">&nbsp;</div><span class="t-status off">順次公開予定</span></div>`;
+}
+
+// ===== ホーム：本日出勤 / New Face =====
+const todayGrid = document.getElementById("today-grid");
+const todays = SCHEDULE.filter(s => s.date === TODAY);
+if (!todays.length) todayGrid.innerHTML = `<div class="empty" style="grid-column:span 2">本日の出勤は準備中です</div>`;
+todays.forEach(s => { const c = castById(s.castId); if (c) todayGrid.insertAdjacentHTML("beforeend", castCard(c, `${s.start}〜${s.end}`)); });
+const homeNew = document.getElementById("home-new");
+CASTS.filter(c => c.isNew).forEach(c => homeNew.insertAdjacentHTML("beforeend", castCard(c)));
+if (!homeNew.children.length) homeNew.innerHTML = `<div class="empty" style="grid-column:span 2">準備中です</div>`;
+
+// ===== セラピスト一覧 =====
+const castGrid = document.getElementById("cast-grid");
+CASTS.filter(c => c.status === "open").forEach(c => castGrid.insertAdjacentHTML("beforeend", castCard(c)));
+const secretGrid = document.getElementById("secret-grid");
+for (let i = 0; i < SECRET_COUNT; i++) secretGrid.insertAdjacentHTML("beforeend", secretCard());
+
+// ===== プロフィール =====
+function renderProfile(id) {
+  const c = castById(id);
+  const body = document.getElementById("profile-body");
+  if (!c) { body.innerHTML = `<div class="empty">プロフィールが見つかりません</div>`; return; }
+  const row = (label, value, unit) => {
+    const v = value ? value + (unit || "") : "";
+    return `<div class="pf-row"><div class="pf-label">${label}</div><div class="pf-value ${v ? "" : "none"}">${v || "準備中"}</div></div>`;
+  };
+  body.innerHTML = `
+    <div class="profile-photo">${c.photo ? `<img src="${c.photo}" alt="${c.name}">` : "NOW PRINTING"}</div>
+    <div style="text-align:center;margin:16px 0 4px;font-size:18px">${c.name}</div>
+    <div style="text-align:center;font-size:13px;color:var(--brown-mid);margin-bottom:18px">${c.age || ""}</div>
+    ${row("名前", c.name)}
+    ${row("年齢", c.age)}
+    ${row("身長", c.height, "cm")}
+    ${row("キャッチコピー", c.catch)}
+    ${row("誕生日", c.birthday)}
+    ${row("チャームポイント", c.charm)}
+    ${row("特技", c.skill)}
+    ${row("趣味", c.hobby)}
+    ${row("キャストからのご挨拶", c.greeting)}
+    <a class="back" href="#cast">← セラピスト一覧へ戻る</a>`;
+  window.scrollTo(0, 0);
+}
+
+// ===== 出勤情報：日付タブ（今日から8日分）=====
+const dateTabs = document.getElementById("date-tabs");
+const base = new Date(TODAY + "T00:00:00");
+const dayKeys = [];
+for (let i = 0; i < DAY_COUNT; i++) { const d = new Date(base); d.setDate(base.getDate() + i); dayKeys.push(dateKey(d)); }
+let selectedDay = TODAY;
+function renderDates() {
+  dateTabs.innerHTML = "";
+  dayKeys.forEach(k => {
+    const x = new Date(k + "T00:00:00");
+    const b = document.createElement("button");
+    b.className = [k === selectedDay ? "sel" : "", x.getDay() === 6 ? "sat" : "", x.getDay() === 0 ? "sun" : ""].join(" ").trim();
+    b.textContent = dateLabel(k);
+    b.onclick = () => { selectedDay = k; renderDates(); renderSchedule(); };
+    dateTabs.appendChild(b);
+  });
+}
+function renderSchedule() {
+  const grid = document.getElementById("sched-grid");
+  const empty = document.getElementById("sched-empty");
+  grid.innerHTML = "";
+  const items = SCHEDULE.filter(s => s.date === selectedDay);
+  empty.style.display = items.length ? "none" : "block";
+  items.forEach(s => { const c = castById(s.castId); if (c) grid.insertAdjacentHTML("beforeend", castCard(c, `${s.start}〜${s.end}`)); });
+}
+renderDates();
+renderSchedule();
+
+// ===== お知らせ =====
+const newsList = document.getElementById("news-list");
+NEWS.forEach(n => newsList.insertAdjacentHTML("beforeend", `<div class="news-item"><div class="date">${n.date}</div><div class="title">${n.title}</div></div>`));
+if (!NEWS.length) newsList.innerHTML = `<div class="empty">お知らせはありません</div>`;
+
+// ===== 料金 =====
+const priceList = document.getElementById("price-list");
+PRICES.forEach(p => priceList.insertAdjacentHTML("beforeend", `<div class="price-row"><div>${p.name}${p.note ? `<small>${p.note}</small>` : ""}</div><div class="amount">${p.price}</div></div>`));
+
+// ===== リンク類 =====
+document.querySelectorAll("[data-line]").forEach(a => a.href = SHOP.lineUrl);
+
+// ===== ページ切り替え =====
+const PAGES = ["home", "cast", "schedule", "news", "system", "access"];
+function show() {
+  document.getElementById("overlay").classList.remove("open");
+  const name = (location.hash || "#home").slice(1);
+  let target = "page-" + (PAGES.includes(name) ? name : "home");
+  if (name.startsWith("cast-")) { target = "page-profile"; renderProfile(name.slice(5)); }
+  document.querySelectorAll(".page").forEach(p => p.style.display = (p.id === target ? "block" : "none"));
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", show);
+show();
+</script>
+</body>
+</html>
