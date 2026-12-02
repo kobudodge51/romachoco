@@ -121,6 +121,9 @@ main{padding:22px 24px 60px;min-width:0}
 .presets{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 12px}
 .presets button{background:#fff;border:1px solid #d9ccb7;border-radius:99px;padding:5px 12px;font-size:12px;color:var(--brown2)}
 .times{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chk-row{display:flex;flex-wrap:wrap;gap:8px 14px;margin:6px 0 14px}
+.chk-row label{display:flex;align-items:center;gap:4px;font-size:13px;margin:0}
+.chk-row input{width:auto;margin:0}
 
 /* 料金 */
 .price-row{display:grid;grid-template-columns:auto 1fr 1fr 1fr auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -574,6 +577,30 @@ function scheduleView() {
       <button class="btn dark block" data-act="add-sch">この日に追加</button>`
       : `<p class="muted">先にセラピストを登録してください。</p>`}
     </div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="section-h" style="margin-top:0">まとめて登録（期間・曜日・セラピストを一度に）</div>
+      ${S.casts.length ? `
+      <div class="times">
+        <label>開始日<input type="date" id="bulk-from" value="${schedDay}"></label>
+        <label>終了日<input type="date" id="bulk-to" value="${addDays(schedDay, 6)}"></label>
+      </div>
+      <div class="section-h" style="font-size:13px">曜日</div>
+      <div class="chk-row">${[1,2,3,4,5,6,0].map(w => `<label><input type="checkbox" name="bulk-wd" value="${w}" checked>${WD[w]}</label>`).join("")}</div>
+      <div class="section-h" style="font-size:13px">セラピスト</div>
+      <div class="chk-row">${S.casts.map(c => `<label><input type="checkbox" name="bulk-cast" value="${esc(c.id)}" checked>${esc(c.name)}</label>`).join("")}</div>
+      <div class="presets">
+        <button type="button" data-act="bulk-preset" data-s="12:00" data-e="18:00">昼 12:00–18:00</button>
+        <button type="button" data-act="bulk-preset" data-s="18:00" data-e="24:00">夜 18:00–24:00</button>
+        <button type="button" data-act="bulk-preset" data-s="20:00" data-e="24:00">遅め 20:00–24:00</button>
+      </div>
+      <div class="times">
+        <label>開始<input type="text" inputmode="numeric" id="bulk-start" placeholder="例：18:00"></label>
+        <label>終了<input type="text" inputmode="numeric" id="bulk-end" placeholder="例：29:00（翌5時）"></label>
+      </div>
+      <button class="btn dark block" data-act="bulk-add">まとめて登録する</button>
+      <p class="muted" style="font-size:12px;margin-top:8px">同じ日・同じセラピストがすでに登録済みの分は、自動でスキップします。期間は最大31日までです。</p>`
+      : `<p class="muted">先にセラピストを登録してください。</p>`}
+    </div>
     <div class="card">
       <div class="section-h" style="margin-top:0">${Number(m)}/${Number(d)} の出勤（${items.length}名）</div>
       ${items.length ? items.map(s => `
@@ -593,6 +620,38 @@ async function addSchedule(btn) {
     const { error } = await sb.from("rc_schedule").insert({ work_date: schedDay, cast_id, start_time: start, end_time: end });
     if (error) return toast(ERR(error), "err");
     await refresh("出勤を追加しました");
+  });
+}
+function setBulkTimes(s, e) { const a = $("bulk-start"), b = $("bulk-end"); if (a) a.value = s; if (b) b.value = e; }
+async function bulkAdd(btn) {
+  const from = $("bulk-from")?.value, to = $("bulk-to")?.value;
+  const start = normTime($("bulk-start")?.value), end = normTime($("bulk-end")?.value);
+  const wds = [...document.querySelectorAll('input[name="bulk-wd"]:checked')].map(x => Number(x.value));
+  const casts = [...document.querySelectorAll('input[name="bulk-cast"]:checked')].map(x => x.value);
+  if (!from || !to || from > to) return toast("期間の開始日と終了日を確認してください", "err");
+  if (!start || !end) return toast("時刻は「18:00」や「29:00」の形で入力してください", "err");
+  if (toMin(end) <= toMin(start)) return toast("終了は開始より後の時刻にしてください", "err");
+  if (!wds.length) return toast("曜日を1つ以上選んでください", "err");
+  if (!casts.length) return toast("セラピストを1人以上選んでください", "err");
+  const days = Math.round((new Date(to + "T00:00:00") - new Date(from + "T00:00:00")) / 86400000) + 1;
+  if (days > 31) return toast("期間は最大31日までです", "err");
+
+  const exists = new Set(S.schedule.map(s => s.work_date + "|" + s.cast_id));
+  const rows = [];
+  let skipped = 0;
+  for (let i = 0; i < days; i++) {
+    const k = addDays(from, i);
+    if (!wds.includes(new Date(k + "T00:00:00").getDay())) continue;
+    for (const cast_id of casts) {
+      if (exists.has(k + "|" + cast_id)) { skipped++; continue; }
+      rows.push({ work_date: k, cast_id, start_time: start, end_time: end });
+    }
+  }
+  if (!rows.length) return toast(skipped ? `すべて登録済みのため追加はありません（${skipped}件）` : "対象になる日がありません", "err");
+  await busy(btn, async () => {
+    const { error } = await sb.from("rc_schedule").insert(rows);
+    if (error) return toast(ERR(error), "err");
+    await refresh(`${rows.length}件を登録しました${skipped ? `（登録済み${skipped}件はスキップ）` : ""}`);
   });
 }
 async function delSchedule(id) {
@@ -800,6 +859,8 @@ document.addEventListener("click", async e => {
   if (a === "sel-day") { schedDay = el.dataset.d; return render(); }
   if (a === "preset") return setTimes(el.dataset.s, el.dataset.e);
   if (a === "add-sch") return addSchedule(el);
+  if (a === "bulk-preset") return setBulkTimes(el.dataset.s, el.dataset.e);
+  if (a === "bulk-add") return bulkAdd(el);
   if (a === "del-sch") return busy(el, () => delSchedule(el.dataset.id));
   if (a === "p-add") { collectPrices(); priceDraft.push({ name: "", note: "", price: "" }); markPriceDirty(); return render(); }
   if (a === "p-del") { collectPrices(); priceDraft.splice(+el.dataset.i, 1); markPriceDirty(); return render(); }
