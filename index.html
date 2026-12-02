@@ -273,7 +273,7 @@ const castLabel = c => c.name + (c.age ? `（${c.age}）` : "");
 const heightText = h => h ? `T${h}` : "";
 
 function castCard(c, timeText) {
-  const photo = c.photo ? `<img src="${esc(c.photo)}" alt="${esc(c.name)}">` : `NOW<br>PRINTING`;
+  const photo = c.photo ? `<img src="${esc(c.photo)}" alt="${esc(c.name)}">` : `Coming<br>soon`;
   return `<div class="t-card" onclick="location.hash='cast-${esc(c.id)}'">
     <div class="t-photo">${photo}</div>
     <div class="t-name">${esc(castLabel(c))}</div>
@@ -372,7 +372,7 @@ function renderProfile(id) {
     return `<div class="pf-row"><div class="pf-label">${label}</div><div class="pf-value ${v ? "" : "none"}">${esc(v) || "準備中"}</div></div>`;
   };
   body.innerHTML = `
-    <div class="profile-photo" id="pf-main">${c.photo ? `<img src="${esc(c.photo)}" alt="${esc(c.name)}">` : "NOW PRINTING"}</div>
+    <div class="profile-photo" id="pf-main">${c.photo ? `<img src="${esc(c.photo)}" alt="${esc(c.name)}">` : "Coming soon"}</div>
     ${(c.photos || []).length > 1 ? `<div class="pf-gallery">${c.photos.map(u => `<button type="button" class="pf-th" data-src="${esc(u)}"><img src="${esc(u)}" alt=""></button>`).join("")}</div>` : ""}
     <div style="text-align:center;margin:16px 0 4px;font-size:18px">${esc(c.name)}</div>
     <div style="text-align:center;font-size:13px;color:var(--brown-mid);margin-bottom:18px">${esc(c.age)}</div>
