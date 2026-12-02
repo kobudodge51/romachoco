@@ -16,7 +16,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+body{background:radial-gradient(circle at 85% -10%,#fbf1dc 0,transparent 45%),radial-gradient(circle at 0% 110%,#efe0c8 0,transparent 50%),var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
 button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 input,select,textarea{font:inherit;font-size:15px;color:var(--ink);width:100%;padding:10px 12px;border:1px solid #cfc2ae;border-radius:10px;background:#fff;outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(178,154,113,.2)}
@@ -29,7 +29,7 @@ label > input,label > select,label > textarea{margin-top:5px}
 .muted{color:var(--muted);font-size:12px}
 
 /* ボタン */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:none;border-radius:10px;padding:10px 16px;background:var(--gold);color:#fff;font-weight:600;transition:transform .05s,opacity .2s}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:none;border-radius:10px;padding:10px 16px;background:linear-gradient(135deg,#c9a46a,#a57c46);color:#fff;font-weight:600;letter-spacing:.04em;box-shadow:0 4px 12px rgba(165,124,70,.25);transition:transform .05s,opacity .2s}
 .btn:active{transform:scale(.98)}
 .btn:disabled{opacity:.5;cursor:default}
 .btn.ghost{background:#fff;color:var(--brown2);border:1px solid #d9ccb7}
@@ -39,22 +39,29 @@ label > input,label > select,label > textarea{margin-top:5px}
 .btn.block{width:100%}
 
 /* ログイン */
-.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 30% 20%,#fff8ec 0,#f1e6d4 55%,#e7d7bf 100%)}
-.login-card{width:100%;max-width:380px;background:#fff;border-radius:20px;padding:32px 26px;box-shadow:0 20px 50px rgba(59,36,24,.14)}
+.login-wrap{position:relative;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#241410 url(img/banner.jpg) center/cover no-repeat;overflow:hidden}
+.login-wrap::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,rgba(36,20,16,.35) 0,rgba(36,20,16,.82) 70%,rgba(36,20,16,.95) 100%);backdrop-filter:blur(2px)}
+.login-wrap::after{content:"";position:absolute;inset:14px;border:1px solid rgba(240,220,168,.35);border-radius:26px;pointer-events:none}
+.login-card{position:relative;z-index:1;width:100%;max-width:390px;background:rgba(255,251,245,.95);border:1px solid rgba(203,178,138,.7);border-radius:22px;padding:34px 28px 28px;box-shadow:0 28px 70px rgba(0,0,0,.5)}
+.login-logo{display:block;width:80%;max-width:290px;aspect-ratio:600/112;margin:4px auto 10px;background:linear-gradient(180deg,#c9a46a 0%,#9a7440 55%,#6b4a24 100%);-webkit-mask:url(img/logo.png) center/contain no-repeat;mask:url(img/logo.png) center/contain no-repeat}
+.login-kicker{font-size:10px;letter-spacing:.34em;color:var(--gold);text-align:center;margin:0 0 6px;text-transform:uppercase}
 .login-card h1{font-family:var(--serif);font-weight:500;color:var(--brown);font-size:20px;margin:0 0 4px;letter-spacing:.06em;text-align:center}
 .login-card p{margin:0 0 22px;text-align:center}
+.login-card label{color:var(--brown2)}
+.login-card input{background:#fffdf9;border-color:#dccfb9;padding:12px 14px}
+.login-card .btn.dark{background:linear-gradient(135deg,#3b2418,#5a3a28);border:1px solid #c9a46a;padding:13px 16px;letter-spacing:.08em;box-shadow:0 8px 18px rgba(59,36,24,.25)}
 .login-card .err{color:var(--danger);font-size:13px;min-height:20px;margin-top:10px;text-align:center}
 
 /* レイアウト */
 .app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
-.side{position:sticky;top:0;height:100vh;background:var(--brown);color:var(--gold2);padding:22px 14px;display:flex;flex-direction:column;gap:4px}
+.side{position:sticky;top:0;height:100vh;background:radial-gradient(circle at 50% 0,rgba(203,178,138,.12),transparent 60%),linear-gradient(180deg,#432a1d 0%,#241410 100%);color:var(--gold2);padding:22px 14px;display:flex;flex-direction:column;gap:4px;border-right:1px solid rgba(203,178,138,.15)}
 .brand{font-family:var(--serif);color:var(--gold3);font-size:15px;letter-spacing:.08em;text-align:center;padding:12px 10px 18px;margin:0 0 10px}
 .brand small{display:block;color:var(--gold2);font-size:11px;letter-spacing:.12em;opacity:.8;margin-top:2px}
 .brand-logo{display:block;width:100%;max-width:180px;aspect-ratio:600/112;margin:0 auto 8px;background:linear-gradient(180deg,#fbeccb 0%,#d9b77c 55%,#b8925a 100%);-webkit-mask:url(img/logo.png) center/contain no-repeat;mask:url(img/logo.png) center/contain no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .nav{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;background:none;border:none;color:var(--gold2);text-align:left}
 .nav svg,.bnav svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
 .nav:hover{background:rgba(203,178,138,.08)}
-.nav.on{background:rgba(203,178,138,.16);color:#fff}
+.nav.on{background:linear-gradient(90deg,rgba(203,178,138,.3),rgba(203,178,138,.06));color:#fff;box-shadow:inset 3px 0 0 var(--gold3)}
 .side .foot{margin-top:auto;font-size:11px;padding:10px 12px;opacity:.85;word-break:break-all}
 .side .foot button{margin-top:8px;background:none;border:1px solid rgba(203,178,138,.4);color:var(--gold2);border-radius:8px;padding:6px 10px;font-size:12px}
 
@@ -63,11 +70,11 @@ label > input,label > select,label > textarea{margin-top:5px}
 .bnav button.on{color:#fff}
 
 main{padding:22px 24px 60px;min-width:0}
-.page-title{font-family:var(--serif);font-weight:500;color:var(--brown);font-size:22px;letter-spacing:.04em;margin:0 0 16px}
+.page-title{font-family:var(--serif);font-weight:500;color:var(--brown);font-size:22px;letter-spacing:.04em;margin:0 0 16px;padding-bottom:10px;background:linear-gradient(90deg,var(--gold),rgba(178,154,113,0)) left bottom/140px 2px no-repeat}
 .sub{color:var(--muted);font-size:12px;margin:-10px 0 16px}
 
 /* 共通パーツ */
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 6px 18px rgba(59,36,24,.05)}
 .grid{display:grid;gap:12px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
@@ -117,7 +124,7 @@ main{padding:22px 24px 60px;min-width:0}
 .day .c{font-size:10px;margin-top:3px;color:var(--brown2)}
 .day.sat .d,.day.sat .w{color:#2d5bd8}
 .day.sun .d,.day.sun .w{color:#d32f2f}
-.day.on{background:var(--brown);border-color:var(--brown)}
+.day.on{background:linear-gradient(160deg,#5a3a28,#3b2418);border-color:var(--gold);box-shadow:0 6px 14px rgba(59,36,24,.25)}
 .day.on .d,.day.on .w,.day.on .c{color:#fff}
 .presets{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 12px}
 .presets button{background:#fff;border:1px solid #d9ccb7;border-radius:99px;padding:5px 12px;font-size:12px;color:var(--brown2)}
@@ -182,7 +189,8 @@ main{padding:22px 24px 60px;min-width:0}
 <!-- ログイン -->
 <div id="login" class="login-wrap hidden">
   <form id="login-form" class="login-card">
-    <h1>ロマンスショコラティエ</h1>
+    <div class="login-logo" role="img" aria-label="ロマンスショコラティエ"></div>
+    <p class="login-kicker">Admin Console</p>
     <p class="muted">管理画面にログイン</p>
     <label>メールアドレス<input type="email" id="login-email" required autocomplete="username"></label>
     <label>パスワード<input type="password" id="login-pass" required autocomplete="current-password"></label>
@@ -194,7 +202,8 @@ main{padding:22px 24px 60px;min-width:0}
 <!-- 初回パスワード設定（招待メールから来た人だけに表示） -->
 <div id="setup" class="login-wrap hidden">
   <form id="setup-form" class="login-card">
-    <h1>ロマンスショコラティエ</h1>
+    <div class="login-logo" role="img" aria-label="ロマンスショコラティエ"></div>
+    <p class="login-kicker">Welcome</p>
     <p class="muted">はじめにパスワードを設定してください</p>
     <label>新しいパスワード（8文字以上）<input type="password" id="setup-pass1" minlength="8" required autocomplete="new-password"></label>
     <label>新しいパスワード（確認のためもう一度）<input type="password" id="setup-pass2" minlength="8" required autocomplete="new-password"></label>
