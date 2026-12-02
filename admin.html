@@ -163,7 +163,12 @@ function castsView() {
         <label>趣味<input name="hobby" value="${esc(c.hobby)}"></label>
       </div>
       <label>キャストからのご挨拶<textarea name="greeting" rows="4">${esc(c.greeting)}</textarea></label>
-      <label>写真のURL（任意）<input name="photo_url" value="${esc(c.photo_url)}"></label>
+      <div>
+        ${c.photo_url ? `<img src="${esc(c.photo_url)}" alt="" style="width:120px;display:block;margin-bottom:10px;border:1px solid var(--line)">` : ""}
+        <label>写真ファイルを追加（スマホのアルバムからも選べます）<input type="file" id="photo-file" accept="image/*"></label>
+        <div class="muted" id="photo-status"></div>
+      </div>
+      <label>写真のURL（ファイルを追加すると自動で入ります）<input name="photo_url" value="${esc(c.photo_url)}"></label>
       <div class="row">
         <label>表示順（小さいほど前）<input type="number" name="sort_order" value="${esc(isNew ? S.casts.length + 1 : c.sort_order)}"></label>
         <label>状態
@@ -198,6 +203,23 @@ function bindCasts() {
     editingCastId = null;
     await reload("削除しました");
   };
+  const pf = $("photo-file");
+  if (pf) pf.onchange = async () => {
+    const file = pf.files[0];
+    if (!file) return;
+    $("photo-status").textContent = "アップロード中…";
+    try {
+      const blob = await resizeImage(file, 900);
+      const path = `casts/${editingCastId === "__new" ? "new" : editingCastId}-${Date.now()}.jpg`;
+      const { error } = await sb.storage.from("rc-photos").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+      if (error) throw error;
+      const url = sb.storage.from("rc-photos").getPublicUrl(path).data.publicUrl;
+      f.querySelector('[name="photo_url"]').value = url;
+      $("photo-status").textContent = "アップロードしました。「保存する」を押すと反映されます。";
+    } catch (err) {
+      $("photo-status").textContent = "アップロードできませんでした: " + err.message;
+    }
+  };
   f.onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(f);
@@ -220,6 +242,25 @@ function bindCasts() {
     editingCastId = id;
     await reload("保存しました");
   };
+}
+
+// 画像を縮小してJPEGにする（スマホの大きな写真でも軽く表示するため）
+function resizeImage(file, maxW) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(b => b ? resolve(b) : reject(new Error("変換できませんでした")), "image/jpeg", 0.88);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("画像を読み込めませんでした")); };
+    img.src = url;
+  });
 }
 
 // ===== 出勤 =====
