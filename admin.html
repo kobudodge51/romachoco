@@ -78,6 +78,18 @@ main{padding:22px 24px 60px;min-width:0}
 .chip.off{background:#ececec;color:#777}
 .chip.new{background:var(--gold);color:#fff}
 .chip.ok{background:#e4f1e4;color:var(--ok)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.pthumb{position:relative;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:#eee;border:2px solid transparent;margin:0}
+.pthumb.main{border-color:var(--gold)}
+.pthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.pthumb .pn{position:absolute;left:5px;bottom:5px;background:rgba(36,20,16,.72);color:#fff;font-size:10px;padding:1px 7px;border-radius:99px}
+.pthumb .pbtns{position:absolute;right:4px;top:4px;display:flex;gap:4px}
+.pthumb .pbtns button{width:26px;height:26px;border-radius:50%;border:none;background:rgba(255,255,255,.92);font-size:11px;color:var(--brown2);padding:0}
+.pthumb .pbtns button.d{color:var(--danger)}
+.pthumb.add{border:2px dashed #cdbda3;background:#fbf7f1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--brown2);cursor:pointer;aspect-ratio:3/4}
+.pthumb.add span{font-size:26px;line-height:1}
+.pthumb.add small{font-size:11px}
+.pthumb.add input{display:none}
 .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .toolbar input{max-width:260px}
 .toolbar select{max-width:160px}
@@ -363,12 +375,12 @@ function castModal(c) {
   return `
     <div class="mhead"><h3>${isNew ? "新しいセラピスト" : esc(c.name)}</h3><button class="x" data-act="close" type="button" aria-label="閉じる">×</button></div>
     <form id="cast-form">
-      <div class="photo-edit">
-        <div class="ph" id="photo-preview">${photo}</div>
-        <div class="txt">
-          <label class="file-btn">📷 写真を選ぶ<input type="file" id="photo-file" accept="image/*"></label>
-          <div class="muted" id="photo-status" style="margin-top:8px">スマホのアルバムからも選べます。自動で軽くなります。</div>
+      <div class="photo-edit" style="display:block">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <label class="file-btn">📷 写真を追加<input type="file" id="photo-file" accept="image/*" multiple></label>
+          <span class="muted" id="photo-status">${photoDraft.length}/10枚。★で一番上（トップ用）を入れ替えできます。</span>
         </div>
+        <div class="pgrid" id="photo-grid" style="margin-top:12px">${photoItemsHTML()}</div>
       </div>
       <div class="g2">
         <label>名前 *<input name="name" required value="${esc(c.name)}"></label>
@@ -384,7 +396,6 @@ function castModal(c) {
         <label>表示順（小さいほど前）<input type="number" name="sort_order" value="${esc(isNew ? S.casts.length + 1 : c.sort_order)}"></label>
       </div>
       <label>キャストからのご挨拶<textarea name="greeting" rows="4">${esc(c.greeting)}</textarea></label>
-      <input type="hidden" name="photo_url" value="${esc(c.photo_url)}">
       <div class="switch"><label style="margin:0;display:flex;gap:8px;align-items:center"><input type="checkbox" name="is_new" ${c.is_new ? "checked" : ""}> New Faceに表示</label></div>
       <div class="switch"><label style="margin:0;display:flex;gap:8px;align-items:center"><input type="checkbox" name="visible" ${c.status !== "hidden" ? "checked" : ""}> 出勤・一覧に表示する</label></div>
       <div class="mfoot">
@@ -397,24 +408,52 @@ function openModal(html) { $("sheet").innerHTML = html; $("modal").classList.rem
 function closeModal() { $("modal").classList.add("hidden"); $("sheet").innerHTML = ""; editCastId = null; editNewsId = null; document.body.style.overflow = ""; }
 function openCastModal() {
   const c = editCastId === "__new" ? {} : (S.casts.find(x => x.id === editCastId) || {});
+  photoDraft = (c.photos && c.photos.length) ? [...c.photos] : (c.photo_url ? [c.photo_url] : []);
   openModal(castModal(c));
 }
+const PHOTO_MAX = 10;
+let photoDraft = [];
+function photoItemsHTML() {
+  const items = photoDraft.map((u, i) => `
+    <div class="pthumb ${i === 0 ? "main" : ""}">
+      <img src="${esc(u)}" alt="">
+      <span class="pn">${i === 0 ? "トップ" : i + 1}</span>
+      <div class="pbtns">
+        ${i > 0 ? `<button type="button" data-act="photo-main" data-i="${i}" title="トップにする">★</button>` : ""}
+        <button type="button" class="d" data-act="photo-del" data-i="${i}" title="外す">✕</button>
+      </div>
+    </div>`).join("");
+  return items + (photoDraft.length < PHOTO_MAX ? `<label class="pthumb add"><span>＋</span><small>追加</small><input type="file" id="photo-file2" accept="image/*" multiple hidden></label>` : "");
+}
+function refreshPhotoArea() {
+  const g = $("photo-grid");
+  if (g) g.innerHTML = photoItemsHTML();
+  const st = $("photo-status");
+  if (st) st.textContent = `${photoDraft.length}/${PHOTO_MAX}枚。★で一番上（トップ用）を入れ替えできます。`;
+}
 async function uploadPhoto(input) {
-  const file = input.files[0];
-  if (!file) return;
-  $("photo-status").textContent = "アップロード中…";
-  try {
-    const blob = await resizeImage(file, 900);
-    const path = `casts/${editCastId === "__new" ? "new" : editCastId}-${Date.now()}.jpg`;
-    const { error } = await sb.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
-    if (error) throw error;
-    const url = sb.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
-    document.querySelector('#cast-form [name="photo_url"]').value = url;
-    $("photo-preview").innerHTML = `<img src="${esc(url)}" alt="">`;
-    $("photo-status").textContent = "写真を入れました。「保存する」で反映されます。";
-  } catch (e) {
-    $("photo-status").textContent = "アップロードできませんでした。" + (e?.message || "");
+  const files = [...input.files];
+  input.value = "";
+  if (!files.length) return;
+  const room = PHOTO_MAX - photoDraft.length;
+  if (room <= 0) return toast(`写真は最大${PHOTO_MAX}枚までです`, "err");
+  if (files.length > room) toast(`写真は最大${PHOTO_MAX}枚です。${room}枚だけ追加します`, "err");
+  const targets = files.slice(0, room);
+  $("photo-status").textContent = `アップロード中…（${targets.length}枚）`;
+  for (const file of targets) {
+    try {
+      const blob = await resizeImage(file, 900);
+      const path = `casts/${editCastId === "__new" ? "new" : editCastId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+      const { error } = await sb.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+      if (error) throw error;
+      photoDraft.push(sb.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl);
+      refreshPhotoArea();
+    } catch (e) {
+      toast("写真を追加できませんでした: " + (e?.message || ""), "err");
+    }
   }
+  refreshPhotoArea();
+  toast("写真を追加しました。「保存する」で反映されます", "ok");
 }
 function resizeImage(file, maxW) {
   return new Promise((resolve, reject) => {
@@ -439,7 +478,7 @@ async function saveCast(form) {
     name: fd.get("name").trim(), age: fd.get("age").trim(), height: fd.get("height").trim(),
     birthday: fd.get("birthday").trim(), catch_copy: fd.get("catch_copy").trim(),
     charm: fd.get("charm").trim(), skill: fd.get("skill").trim(), hobby: fd.get("hobby").trim(),
-    greeting: fd.get("greeting").trim(), photo_url: fd.get("photo_url").trim(),
+    greeting: fd.get("greeting").trim(), photo_url: photoDraft[0] || "", photos: photoDraft,
     is_new: fd.get("is_new") === "on", status: fd.get("visible") === "on" ? "open" : "hidden",
     sort_order: Number(fd.get("sort_order")) || 0, updated_at: new Date().toISOString()
   };
@@ -696,6 +735,8 @@ document.addEventListener("click", async e => {
   if (a === "p-up") return movePrice(+el.dataset.i, -1);
   if (a === "p-down") return movePrice(+el.dataset.i, 1);
   if (a === "p-save") return savePrices(el);
+  if (a === "photo-main") { const [u] = photoDraft.splice(+el.dataset.i, 1); photoDraft.unshift(u); return refreshPhotoArea(); }
+  if (a === "photo-del") { photoDraft.splice(+el.dataset.i, 1); return refreshPhotoArea(); }
   if (a === "s-save") return;
 });
 
@@ -707,7 +748,7 @@ document.addEventListener("submit", e => {
 });
 
 document.addEventListener("change", e => {
-  if (e.target.id === "photo-file") return uploadPhoto(e.target);
+  if (e.target.id === "photo-file" || e.target.id === "photo-file2") return uploadPhoto(e.target);
   if (e.target.id === "cast-st") { castFilter.st = e.target.value; return render(); }
   if (e.target.closest && e.target.closest("#shop-form")) { shopDirty = true; const b = $("s-bar"); if (b) b.style.display = ""; }
 });
