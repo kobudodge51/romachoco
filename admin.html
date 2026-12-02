@@ -57,7 +57,7 @@ label > input,label > select,label > textarea{margin-top:5px}
 .side .foot{margin-top:auto;font-size:11px;padding:10px 12px;opacity:.85;word-break:break-all}
 .side .foot button{margin-top:8px;background:none;border:1px solid rgba(203,178,138,.4);color:var(--gold2);border-radius:8px;padding:6px 10px;font-size:12px}
 
-.bnav{position:fixed;left:0;right:0;bottom:0;display:none;grid-template-columns:repeat(6,1fr);background:var(--brown);height:64px;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
+.bnav{position:fixed;left:0;right:0;bottom:0;display:none;grid-template-columns:repeat(7,1fr);background:var(--brown);height:64px;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
 .bnav button{background:none;border:none;color:var(--gold2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px}
 .bnav button.on{color:#fff}
 
@@ -256,6 +256,7 @@ let editNewsId = null;
 let priceDraft = null;     // 料金の編集中データ（未保存）
 let priceDirty = false;
 let shopDirty = false;
+let currentEmail = "";
 
 const NAV = [
   ["dashboard", "ホーム", '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
@@ -263,7 +264,8 @@ const NAV = [
   ["schedule", "出勤", '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>'],
   ["prices", "料金", '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/>'],
   ["news", "お知らせ", '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'],
-  ["shop", "店舗", '<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>']
+  ["shop", "店舗", '<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>'],
+  ["settings", "設定", '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>']
 ];
 const svg = i => `<svg viewBox="0 0 24 24">${NAV[i][2]}</svg>`;
 
@@ -304,7 +306,8 @@ const VIEWS = {
   schedule: { title: "出勤", render: scheduleView },
   prices: { title: "料金", render: pricesView },
   news: { title: "お知らせ", render: newsView },
-  shop: { title: "店舗情報", render: shopView }
+  shop: { title: "店舗情報", render: shopView },
+  settings: { title: "設定", render: settingsView }
 };
 function render() {
   renderNav();
@@ -732,6 +735,39 @@ async function saveShop(form) {
   });
 }
 
+/* 設定 */
+function settingsView() {
+  return `
+    <div class="card" style="max-width:520px">
+      <div class="section-h" style="margin-top:0">ログイン中のアカウント</div>
+      <p class="muted" style="word-break:break-all">${esc(currentEmail)}</p>
+    </div>
+    <div class="card" style="max-width:520px;margin-top:16px">
+      <div class="section-h" style="margin-top:0">パスワードを変更</div>
+      <form id="pw-form">
+        <label>新しいパスワード（8文字以上）<input type="password" name="pw1" minlength="8" required autocomplete="new-password"></label>
+        <label>新しいパスワード（確認のためもう一度）<input type="password" name="pw2" minlength="8" required autocomplete="new-password"></label>
+        <button class="btn dark" type="submit">パスワードを変更する</button>
+      </form>
+    </div>
+    <div class="card" style="max-width:520px;margin-top:16px">
+      <div class="section-h" style="margin-top:0">ログアウト</div>
+      <button class="btn ghost" type="button" data-act="logout">この端末からログアウト</button>
+    </div>`;
+}
+async function changePassword(form) {
+  const p1 = form.elements.pw1.value, p2 = form.elements.pw2.value;
+  if (p1.length < 8) return toast("パスワードは8文字以上にしてください", "err");
+  if (p1 !== p2) return toast("確認用のパスワードが一致しません", "err");
+  const btn = form.querySelector('[type="submit"]');
+  await busy(btn, async () => {
+    const { error } = await sb.auth.updateUser({ password: p1 });
+    if (error) return toast("変更できませんでした: " + error.message, "err");
+    form.reset();
+    toast("パスワードを変更しました", "ok");
+  });
+}
+
 /* ---------- イベント ---------- */
 document.addEventListener("click", async e => {
   if (e.target.id === "modal") return closeModal();
@@ -771,6 +807,7 @@ document.addEventListener("submit", e => {
   if (e.target.id === "cast-form") return saveCast(e.target);
   if (e.target.id === "news-form") return saveNews(e.target);
   if (e.target.id === "shop-form") return saveShop(e.target);
+  if (e.target.id === "pw-form") return changePassword(e.target);
 });
 
 document.addEventListener("change", e => {
@@ -805,7 +842,8 @@ async function showApp(session) {
   }
   $("login").classList.add("hidden");
   $("app").classList.remove("hidden");
-  $("who").textContent = session.user?.email || "";
+  currentEmail = session.user?.email || "";
+  $("who").textContent = currentEmail;
   try {
     await load();
     priceDraft = S.prices.map(p => ({ ...p }));
