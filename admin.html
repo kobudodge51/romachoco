@@ -50,6 +50,7 @@ label > input,label > select,label > textarea{margin-top:5px}
 .side{position:sticky;top:0;height:100vh;background:var(--brown);color:var(--gold2);padding:22px 14px;display:flex;flex-direction:column;gap:4px}
 .brand{font-family:var(--serif);color:var(--gold3);font-size:15px;letter-spacing:.08em;padding:4px 10px 18px;border-bottom:1px solid rgba(203,178,138,.2);margin-bottom:10px}
 .brand small{display:block;color:var(--gold2);font-size:11px;letter-spacing:.12em;opacity:.8;margin-top:2px}
+.brand-logo{display:block;width:100%;max-width:190px;height:auto;margin:0 0 6px;filter:invert(1);opacity:.92}
 .nav{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;background:none;border:none;color:var(--gold2);text-align:left}
 .nav svg,.bnav svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
 .nav:hover{background:rgba(203,178,138,.08)}
@@ -205,7 +206,7 @@ main{padding:22px 24px 60px;min-width:0}
 <!-- 管理画面 -->
 <div id="app" class="app hidden">
   <aside class="side">
-    <div class="brand">ロマンスショコラティエ<small>管理画面</small></div>
+    <div class="brand"><img class="brand-logo" src="img/logo.png" alt="ロマンスショコラティエ"><small>管理画面</small></div>
     <div id="nav-side"></div>
     <div class="foot"><span id="who"></span><br><button data-act="logout" type="button">ログアウト</button></div>
   </aside>
