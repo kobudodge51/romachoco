@@ -409,10 +409,12 @@ function closeModal() { $("modal").classList.add("hidden"); $("sheet").innerHTML
 function openCastModal() {
   const c = editCastId === "__new" ? {} : (S.casts.find(x => x.id === editCastId) || {});
   photoDraft = (c.photos && c.photos.length) ? [...c.photos] : (c.photo_url ? [c.photo_url] : []);
+  photoRemoved = [];
   openModal(castModal(c));
 }
 const PHOTO_MAX = 10;
 let photoDraft = [];
+let photoRemoved = [];   // 保存時に保存先からも消す写真のURL
 function photoItemsHTML() {
   const items = photoDraft.map((u, i) => `
     <div class="pthumb ${i === 0 ? "main" : ""}">
@@ -492,9 +494,18 @@ async function saveCast(form) {
       res = await sb.from("rc_casts").update(row).eq("id", editCastId);
     }
     if (res.error) return toast(ERR(res.error), "err");
+    await removeStoredPhotos(photoRemoved.filter(u => !photoDraft.includes(u)));
+    photoRemoved = [];
     closeModal();
     await refresh("保存しました");
   });
+}
+// 写真ファイルを保存先から削除する（URLからパスを取り出す）
+async function removeStoredPhotos(urls) {
+  const paths = urls.map(u => u.split(`/${PHOTO_BUCKET}/`)[1]).filter(Boolean);
+  if (!paths.length) return;
+  const { error } = await sb.storage.from(PHOTO_BUCKET).remove(paths);
+  if (error) toast("写真ファイルを消せませんでした: " + error.message, "err");
 }
 async function deleteCast() {
   const id = editCastId;
@@ -736,7 +747,12 @@ document.addEventListener("click", async e => {
   if (a === "p-down") return movePrice(+el.dataset.i, 1);
   if (a === "p-save") return savePrices(el);
   if (a === "photo-main") { const [u] = photoDraft.splice(+el.dataset.i, 1); photoDraft.unshift(u); return refreshPhotoArea(); }
-  if (a === "photo-del") { photoDraft.splice(+el.dataset.i, 1); return refreshPhotoArea(); }
+  if (a === "photo-del") {
+    const [u] = photoDraft.splice(+el.dataset.i, 1);
+    if (u) photoRemoved.push(u);
+    toast("外しました。「保存する」で反映されます", "ok");
+    return refreshPhotoArea();
+  }
   if (a === "s-save") return;
 });
 
