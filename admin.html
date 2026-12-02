@@ -185,7 +185,7 @@ main{padding:22px 24px 60px;min-width:0}
   /* 携帯の見やすさ・触りやすさ */
   html,body{overflow-x:hidden;max-width:100%}
   img,video,canvas{max-width:100%}
-  main{padding:14px 12px 120px;max-width:100vw;overflow-x:hidden}
+  main{padding:92px 12px 40px;max-width:100vw;overflow-x:hidden}
   .page-title{font-size:20px;margin-bottom:12px}
   .sub{font-size:13px}
   input,select,textarea{font-size:16px;min-height:46px;padding:11px 12px}
@@ -212,7 +212,7 @@ main{padding:22px 24px 60px;min-width:0}
   .pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .cast-card .nm{font-size:15px}
   .cast-card .bd{padding:10px}
-  .savebar{left:10px;right:10px;bottom:84px;padding:8px 8px 8px 16px;width:auto;max-width:calc(100vw - 20px)}
+  .savebar{left:10px;right:10px;bottom:16px;padding:8px 8px 8px 16px;width:auto;max-width:calc(100vw - 20px)}
   .savebar .btn{min-height:40px}
   .mhead h3{font-size:17px}
   .mfoot{flex-direction:column-reverse;align-items:stretch}
@@ -220,13 +220,13 @@ main{padding:22px 24px 60px;min-width:0}
   .mfoot .r .btn,.mfoot > .btn{flex:1 1 auto}
   .photo-edit .ph{width:96px}
   .toast{max-width:90vw;white-space:normal;text-align:center;font-size:14px}
-  .toasts{top:10px}
-  .bnav{height:72px;grid-template-columns:repeat(7,minmax(0,1fr));box-shadow:0 -6px 18px rgba(36,20,16,.25)}
+  .toasts{top:84px}
+  .bnav{top:0;bottom:auto;height:72px;padding-top:env(safe-area-inset-top);grid-template-columns:repeat(7,minmax(0,1fr));box-shadow:0 6px 18px rgba(36,20,16,.25)}
   .bnav button{min-height:60px;min-width:0;padding:6px 0 8px;gap:4px;font-size:10px;letter-spacing:0;border-radius:0;position:relative;overflow:hidden}
   .bnav button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
   .bnav svg{width:22px;height:22px}
-  .bnav button.on{color:#fff;background:linear-gradient(180deg,rgba(203,178,138,.28),rgba(203,178,138,0))}
-  .bnav button.on::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--gold3)}
+  .bnav button.on{color:#fff;background:linear-gradient(0deg,rgba(203,178,138,.28),rgba(203,178,138,0))}
+  .bnav button.on::before{content:"";position:absolute;bottom:0;left:22%;right:22%;height:3px;border-radius:3px 3px 0 0;background:var(--gold3)}
 }
 </style>
 </head>
