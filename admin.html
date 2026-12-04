@@ -63,6 +63,7 @@ label > input,label > select,label > textarea{margin-top:5px}
 .nav:hover{background:rgba(203,178,138,.08)}
 .nav.on{background:linear-gradient(90deg,rgba(203,178,138,.3),rgba(203,178,138,.06));color:#fff;box-shadow:inset 3px 0 0 var(--gold3)}
 .side .foot{margin-top:auto;font-size:11px;padding:10px 12px;opacity:.85;word-break:break-all}
+.side .foot .site-link{display:inline-block;color:var(--gold3);text-decoration:none;border-bottom:1px solid rgba(203,178,138,.45);padding-bottom:1px;margin-bottom:8px}
 .side .foot button{margin-top:8px;background:none;border:1px solid rgba(203,178,138,.4);color:var(--gold2);border-radius:8px;padding:6px 10px;font-size:12px}
 
 .bnav{position:fixed;left:0;right:0;bottom:0;display:none;grid-template-columns:repeat(7,1fr);background:var(--brown);height:64px;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
@@ -265,7 +266,7 @@ main{padding:22px 24px 60px;min-width:0}
   <aside class="side">
     <div class="brand"><div class="brand-logo" role="img" aria-label="ロマンスショコラティエ"></div><small>管理画面</small></div>
     <div id="nav-side"></div>
-    <div class="foot"><span id="who"></span><br><button data-act="logout" type="button">ログアウト</button></div>
+    <div class="foot"><a class="site-link" href="https://romachoco202612.vercel.app/" target="_blank" rel="noopener">公開サイトを見る ↗</a><br><span id="who"></span><br><button data-act="logout" type="button">ログアウト</button></div>
   </aside>
   <main>
     <h2 class="page-title" id="title"></h2>
@@ -870,6 +871,11 @@ async function saveShop(form) {
 function settingsView() {
   return `
     <div class="card" style="max-width:520px">
+      <div class="section-h" style="margin-top:0">公開サイト</div>
+      <p class="muted" style="margin-bottom:10px">お客様向けのページを、新しいタブで開きます。</p>
+      <a class="btn ghost" href="https://romachoco202612.vercel.app/" target="_blank" rel="noopener">公開サイトを見る ↗</a>
+    </div>
+    <div class="card" style="max-width:520px;margin-top:16px">
       <div class="section-h" style="margin-top:0">ログイン中のアカウント</div>
       <p class="muted" style="word-break:break-all">${esc(currentEmail)}</p>
     </div>
